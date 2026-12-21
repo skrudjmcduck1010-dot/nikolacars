@@ -18,9 +18,9 @@
   @endif
   @if($seoNoindex ?? false)<meta name="robots" content="noindex, follow">@endif
   <link rel="canonical" href="https://nikolacars.kiev.ua{{ $locale === 'ru' ? $seoRuPath : $seoUaPath }}{{ $seoPageQuery }}">
-  <link rel="alternate" hreflang="uk-UA" href="https://nikolacars.kiev.ua{{ $seoUaPath }}{{ $seoPageQuery }}">
+  @if($seoUaAlternate ?? true)<link rel="alternate" hreflang="uk-UA" href="https://nikolacars.kiev.ua{{ $seoUaPath }}{{ $seoPageQuery }}">@endif
   @if($seoRuAlternate ?? true)<link rel="alternate" hreflang="ru-UA" href="https://nikolacars.kiev.ua{{ $seoRuPath }}{{ $seoPageQuery }}">@endif
-  <link rel="alternate" hreflang="x-default" href="https://nikolacars.kiev.ua{{ $seoUaPath }}{{ $seoPageQuery }}">
+  @if($seoUaAlternate ?? true)<link rel="alternate" hreflang="x-default" href="https://nikolacars.kiev.ua{{ $seoUaPath }}{{ $seoPageQuery }}">@endif
   @foreach(($seoStructuredData ?? []) as $schema)
     <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
   @endforeach
@@ -29,7 +29,7 @@
   <link rel="dns-prefetch" href="//sklad.nikolacars.kiev.ua">
   <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
   <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
-  <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261031-recommendation-images1">
+  <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261222-check-part">
   <link rel="stylesheet" href="{{ asset('assets/css/parts-contact.css') }}?v=20261031-online-hours-1">
   <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
 </head>

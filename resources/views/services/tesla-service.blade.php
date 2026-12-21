@@ -49,7 +49,7 @@
             <div class="service-hero-left">
               <h1 class="service-hero-title">
                 {{ $isTargetedPage
-                  ? $serviceName
+                  ? ($serviceData[$isRu ? 'h1_ru' : 'h1_uk'] ?? $serviceName)
                   : ($isRu ? 'Диагностика, ремонт и обслуживание Tesla в Киеве' : 'Діагностика, ремонт та обслуговування Tesla у Києві')
                 }}
               </h1>

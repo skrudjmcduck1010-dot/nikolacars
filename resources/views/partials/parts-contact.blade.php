@@ -27,7 +27,11 @@
     data-error="{{ $isRu ? 'Не удалось подтвердить заявку. Повторите отправку — повторная попытка не создаст дубль.' : 'Не вдалося підтвердити заявку. Повторіть відправлення — повторна спроба не створить дубль.' }}"
     data-success="{{ $isRu ? 'Спасибо! Заявка принята. Мы перезвоним в рабочее время: пн–пт, 10:00–18:00.' : 'Дякуємо! Заявку прийнято. Ми передзвонимо у робочий час: пн–пт, 10:00–18:00.' }}">
     <button type="button" class="callback-close" data-parts-callback-close aria-label="{{ $isRu ? 'Закрыть' : 'Закрити' }}">×</button>
-    <label class="callback-title" for="partsCallbackPhone">{!! $isRu ? 'Введите ваш номер телефона<br>и мы перезвоним в рабочее время' : 'Введіть ваш номер телефону<br>і ми передзвонимо у робочий час' !!}</label>
+    @if(($product['availability_status'] ?? '') === 'needs_check')
+      <label class="callback-title" for="partsCallbackPhone">{{ $isRu ? 'Ваш телефон для проверки детали' : 'Ваш телефон для перевірки деталі' }} №{{ $product['id'] }}</label>
+    @else
+      <label class="callback-title" for="partsCallbackPhone">{!! $isRu ? 'Введите ваш номер телефона<br>и мы перезвоним в рабочее время' : 'Введіть ваш номер телефону<br>і ми передзвонимо у робочий час' !!}</label>
+    @endif
     <div class="callback-phone"><span class="callback-prefix">+380</span><input type="tel" id="partsCallbackPhone" class="callback-input" inputmode="numeric" required placeholder="XXXXXXXXX" autocomplete="tel-national" aria-describedby="partsCallbackStatus"></div>
     <button type="submit" class="callback-submit">{{ $isRu ? 'Жду звонка' : 'Чекаю дзвінка' }}</button>
     <p id="partsCallbackStatus" role="status" aria-live="polite" hidden></p>
@@ -35,4 +39,4 @@
   <button type="button" class="contact-toggle" aria-label="{{ $isRu ? 'Связаться с разборкой' : 'Зв’язатися з розбіркою' }}" aria-controls="partsContactPanel" aria-expanded="false" data-parts-contact-toggle><svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 3h16a5 5 0 0 1 5 5v22l-6-5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5Z"/><circle cx="10" cy="14" r="1.4" fill="#8b1822"/><circle cx="16" cy="14" r="1.4" fill="#8b1822"/><circle cx="22" cy="14" r="1.4" fill="#8b1822"/></svg></button>
   <span class="parts-contact-online" id="partsContactOnline" hidden><span class="parts-contact-online-dot" aria-hidden="true"></span>{{ $isRu ? 'Мы онлайн' : 'Ми онлайн' }}</span>
 </div>
-<script src="{{ asset('assets/js/parts-contact.js') }}?v=20261112-ad-click" defer></script>
+<script src="{{ asset('assets/js/parts-contact.js') }}?v=20261222-check-part" defer></script>

@@ -11,6 +11,33 @@ use RuntimeException;
 
 class SkladStorefrontClient
 {
+    private const CATEGORY_INDEX = 'storefront:category-path-aliases:v2';
+
+    // Reuse the taxonomy consulted for the missing path. Never fetch a second index.
+    public function indexedParent(string $locale, string $model, string $path): ?string
+    {
+        $segments = explode('/', CatalogPath::normalize($path));
+        if ($model === '' || count($segments) < 2) {
+            return null;
+        }
+        array_pop($segments);
+        $parent = implode('/', $segments);
+        $index = Cache::get(self::CATEGORY_INDEX, []);
+        $paths = $index[$locale] ?? [];
+        $key = 'category_path_slug';
+        if (count($segments) === 1) {
+            $paths = $index['sections'][$locale] ?? [];
+            $key = 'category_slug';
+        }
+        foreach ($paths as $row) {
+            if (($row['model_slug'] ?? '') === $model && CatalogPath::normalize((string) ($row[$key] ?? '')) === $parent) {
+                return CatalogPath::preferred($parent, $model);
+            }
+        }
+
+        return null;
+    }
+
     public function catalog(array $query): Response
     {
         $response = $this->read('catalog', $query);
@@ -21,7 +48,7 @@ class SkladStorefrontClient
 
         // Resolve old shortened paths from the actual taxonomy, never by guessing
         // or changing warehouse categories. A valid exact path always wins.
-        $paths = Cache::remember('storefront:category-path-aliases:v1', now()->addMinutes(5), function (): array {
+        $paths = Cache::remember(self::CATEGORY_INDEX, now()->addMinutes(5), function (): array {
             $index = $this->seoIndex();
             if (! $index->successful() || ! is_array($index->json('locales'))) {
                 throw new RuntimeException('Warehouse category index is unavailable.');
@@ -30,6 +57,7 @@ class SkladStorefrontClient
             $paths = [];
             foreach (['uk', 'ru'] as $locale) {
                 $paths[$locale] = $index->json('locales.'.$locale.'.category_path_sections', []);
+                $paths['sections'][$locale] = $index->json('locales.'.$locale.'.sections', []);
             }
 
             return $paths;
@@ -110,17 +138,27 @@ class SkladStorefrontClient
     {
         $started = hrtime(true);
         $status = null;
+        $transportError = null;
         try {
             $response = $this->request()->get($this->url($path), $query);
             $status = $response->status();
 
             return $response;
+        } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            $cause = $e->getPrevious();
+            if ($cause instanceof \GuzzleHttp\Exception\ConnectException) {
+                $transportError = $cause->getHandlerContext()['errno'] ?? null;
+            }
+            throw $e;
         } finally {
             $duration = round((hrtime(true) - $started) / 1_000_000);
             if ($duration >= 2000 || $status === null || $status >= 500) {
                 Log::warning('Warehouse read slow or failed.', [
                     'endpoint' => preg_replace('~/[0-9]+~', '/{id}', $path),
                     'status' => $status,
+                    'transport_errno' => $transportError,
+                    'page' => is_numeric($query['page'] ?? null) ? (int) $query['page'] : null,
+                    'per_page' => is_numeric($query['per_page'] ?? null) ? (int) $query['per_page'] : null,
                     'duration_ms' => $duration,
                 ]);
             }

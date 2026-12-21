@@ -48,7 +48,9 @@
       : $sectionUrl($selectedModelSlug, $categorySlug);
     return $page > 1 ? $url.'?page='.$page : $url;
   };
-  $pageNumbers = collect([1, $lastPage, $currentPage - 2, $currentPage - 1, $currentPage, $currentPage + 1, $currentPage + 2])
+  $pageNumbers = collect([1, $lastPage, $currentPage - 50, $currentPage - 10,
+    $currentPage - 2, $currentPage - 1, $currentPage, $currentPage + 1, $currentPage + 2,
+    $currentPage + 10, $currentPage + 50])
     ->filter(fn (int $page): bool => $page >= 1 && $page <= $lastPage)
     ->unique()
     ->sort()
@@ -171,6 +173,7 @@
           @endforeach
         </div>
         <div class="parts-empty" data-empty @if(count($products)) hidden @endif>{{ $isRu ? 'По выбранным фильтрам запчастей не найдено.' : 'За вибраними фільтрами запчастин не знайдено.' }}</div>
+        <button type="button" class="parts-more" data-catalog-retry hidden>{{ $isRu ? 'Повторить загрузку' : 'Повторити завантаження' }}</button>
         <button type="button" class="parts-more" data-more @if(($pagination['page'] ?? 1) >= ($pagination['last_page'] ?? 1)) hidden @endif>{{ $isRu ? 'Показать ещё' : 'Показати ще' }}</button>
         <nav class="parts-pagination" data-pagination aria-label="{{ $isRu ? 'Страницы каталога' : 'Сторінки каталогу' }}" @if($lastPage <= 1) hidden @endif>
           @if($currentPage > 1)<a href="{{ $pageUrl($currentPage - 1) }}" rel="prev">← {{ $isRu ? 'Назад' : 'Назад' }}</a>@endif
@@ -266,5 +269,5 @@ window.initialPartsCatalog = @json($initialCatalog);
 window.partsPreferredCategoryPaths = @json(\App\Services\CatalogPath::preferredPaths());
 window.partsModelLanding = @json($catalogLanding ?? $modelLanding ?? null);
 </script>
-<script src="{{ asset('assets/js/parts.js') }}?v=20261123-lead-id" defer></script>
+<script src="{{ asset('assets/js/parts.js') }}?v=20261222-page-links" defer></script>
 @endpush

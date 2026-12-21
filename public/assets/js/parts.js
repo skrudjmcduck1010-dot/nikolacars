@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let searchSuggestionQuery = '';
   let searchSuggestionPage = 0;
   let searchSuggestionLastPage = 1;
+  let searchSuggestionOrderVersion;
   let searchSuggestionLoading = false;
   let searchSuggestionProducts = [];
   let searchSuggestionTotal = 0;
@@ -63,7 +64,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let trackedSearch = '';
+  let catalogRequest;
+  let orderVersion;
   function applyCatalog(data, append = false) {
+    orderVersion = data.pagination?.order_version;
     state.models = data.models || [];
     state.categories = data.categories || [];
     state.navigation = Array.isArray(data.navigation) ? data.navigation : null;
@@ -85,26 +89,49 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadCatalog(append = false) {
-    const params = new URLSearchParams({ page: state.page, per_page: 24, sort: state.sort });
-    if (state.model) params.set('model', state.model);
-    if (state.category) params.set('category', state.category);
+    if (append && (catalogRequest || state.page >= state.lastPage)) return;
+    catalogRequest?.abort();
+    const request = catalogRequest = new AbortController();
+    const more = $('[data-more]');
+    const retry = $('[data-catalog-retry]');
+    if (retry) retry.hidden = true;
+    more.disabled = true;
+    const page = state.page + (append ? 1 : 0);
+    const params = new URLSearchParams({ page, per_page: 24, sort: state.sort });
+    if (state.model && !state.modelSlug) params.set('model', state.model);
+    if (state.category && !state.categorySlug && !state.categoryPathSlug) params.set('category', state.category);
     if (state.modelSlug) params.set('model_slug', state.modelSlug);
-    if (state.categorySlug) params.set('category_slug', state.categorySlug);
+    if (state.categorySlug && !state.categoryPathSlug) params.set('category_slug', state.categorySlug);
     if (state.categoryPathSlug) params.set('category_path_slug', state.categoryPathSlug);
     if (state.q) params.set('q', state.q);
     if (!append && state.products.length === 0) renderLoading();
     $('[data-products]').classList.add('loading');
     try {
-      const response = await fetch(`${root.dataset.catalogUrl}?${params}`, { headers: { Accept: 'application/json' } });
+      const response = await fetch(`${root.dataset.catalogUrl}?${params}`, { headers: { Accept: 'application/json' }, signal: request.signal });
       const data = await response.json();
+      if (request.signal.aborted) return;
       if (!response.ok) throw new Error(data.message || t.loadError);
+      if (append && orderVersion !== data.pagination?.order_version) {
+        location.assign(paginationUrl(1));
+        return;
+      }
       applyCatalog(data, append);
     } catch (error) {
-      if (!append) $('[data-products]').innerHTML = '';
+      if (request.signal.aborted) return;
+      if (!append) {
+        Object.assign(state, { products: [], total: 0, page: 1, lastPage: 1 });
+        orderVersion = undefined;
+        render();
+        if (retry) retry.hidden = false;
+      }
       $('[data-empty]').hidden = false;
-      $('[data-empty]').textContent = error.message || t.loadError;
+      $('[data-empty]').textContent = append && error.message ? error.message : t.loadError;
     } finally {
-      $('[data-products]').classList.remove('loading');
+      if (catalogRequest === request) {
+        catalogRequest = null;
+        more.disabled = false;
+        $('[data-products]').classList.remove('loading');
+      }
     }
   }
 
@@ -170,9 +197,14 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || t.loadError);
-      if (searchInput.value.trim() !== query) return;
+      if (controller.signal.aborted || searchAbort !== controller || searchInput.value.trim() !== query) return;
       const products = data.products || [];
       const pagination = data.pagination || {};
+      if (append && searchSuggestionOrderVersion !== pagination.order_version) {
+        hideSearchSuggestions();
+        return loadSearchSuggestions(query);
+      }
+      searchSuggestionOrderVersion = pagination.order_version;
       searchSuggestionQuery = query;
       searchSuggestionPage = Number(pagination.page || page);
       searchSuggestionLastPage = Number(pagination.last_page || 1);
@@ -180,7 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
       searchSuggestionProducts = append ? [...searchSuggestionProducts, ...products] : products;
       renderSearchSuggestions(searchSuggestionProducts, searchSuggestionTotal, append);
     } catch (error) {
-      if (error.name !== 'AbortError') hideSearchSuggestions();
+      if (searchAbort === controller && !controller.signal.aborted) hideSearchSuggestions();
     } finally {
       if (searchAbort === controller) searchSuggestionLoading = false;
     }
@@ -256,7 +288,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const pages = [...new Set([1, state.lastPage, state.page - 2, state.page - 1, state.page, state.page + 1, state.page + 2])]
+    const pages = [...new Set([1, state.lastPage, state.page - 50, state.page - 10,
+      state.page - 2, state.page - 1, state.page, state.page + 1, state.page + 2,
+      state.page + 10, state.page + 50])]
       .filter(page => page >= 1 && page <= state.lastPage)
       .sort((a, b) => a - b);
     let previous = null;
@@ -409,7 +443,10 @@ document.addEventListener('DOMContentLoaded', () => {
     history.replaceState(null, '', paginationUrl(1));
     loadCatalog();
   });
-  $('[data-more]').addEventListener('click', () => { state.page += 1; loadCatalog(true); });
+  $('[data-more]').addEventListener('click', () => loadCatalog(true));
+  $('[data-catalog-retry]')?.addEventListener('click', () => {
+    if (!catalogRequest) loadCatalog();
+  });
 
   searchInput.addEventListener('input', () => {
     if (searchInput.value === '') {
@@ -427,7 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   searchSuggestions.addEventListener('scroll', () => {
     const nearBottom = searchSuggestions.scrollTop + searchSuggestions.clientHeight >= searchSuggestions.scrollHeight - 100;
-    if (!nearBottom || searchSuggestionLoading || searchSuggestionPage >= searchSuggestionLastPage) return;
+    if (searchSuggestions.hidden || !nearBottom || searchSuggestionLoading || searchSuggestionPage >= searchSuggestionLastPage) return;
     if (searchInput.value.trim() !== searchSuggestionQuery) return;
     loadSearchSuggestions(searchSuggestionQuery, searchSuggestionPage + 1, true);
   });

@@ -34,6 +34,6 @@
   @include('parts._product_info')
 </div>
 
-@if(!$isSold)
+@if(!$isSold && !$outOfStock)
   @include('parts._delivery_and_returns')
 @endif

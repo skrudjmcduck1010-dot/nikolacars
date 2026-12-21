@@ -18,14 +18,20 @@ class ForceTrailingSlash
         $path = parse_url($uri, PHP_URL_PATH) ?: '/';     // например: "/ru/services"
         $query = parse_url($uri, PHP_URL_QUERY);          // например: "x=1"
 
-        // Reviewed UA aliases only; resolve before slash normalization to avoid two hops.
-        $batteryAliases = [
+        // The form accepts POST. Visitors following the endpoint need the form itself.
+        if ($path === '/lead/callback' || $path === '/lead/callback/') {
+            return redirect()->away($request->getSchemeAndHttpHost().'/contacts/#contactForm', 301);
+        }
+
+        // Resolve legacy links before slash normalization to avoid two hops.
+        $aliases = [
+            '/sitemap.rss' => '/sitemap.xml',
             '/parts/vysokovoltnaia-batareia' => '/parts/visokovoltna-batareia/',
             '/parts/model-3-06-2017-12-2023/vysokovoltnaia-batareia' => '/parts/model-3-06-2017-12-2023/visokovoltna-batareia/',
         ];
         $aliasPath = str_ends_with($path, '/') ? substr($path, 0, -1) : $path;
-        if (isset($batteryAliases[$aliasPath])) {
-            $to = $batteryAliases[$aliasPath];
+        if (isset($aliases[$aliasPath])) {
+            $to = $aliases[$aliasPath];
             if ($query !== null && $query !== '') $to .= '?' . $query;
             return redirect()->away($request->getSchemeAndHttpHost() . $to, 301);
         }

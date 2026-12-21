@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\Cache;
+use RuntimeException;
+
+final class CatalogPages
+{
+    private const SIZE = 24;
+    private const PAGES = 4; // The storefront API accepts at most 100 products.
+
+    public const FILTERS = [
+        'locale', 'model', 'model_slug', 'category', 'category_slug', 'category_path_slug',
+        'q', 'sort', 'page', 'per_page',
+    ];
+
+    public static function read(SkladStorefrontClient $client, array $query, bool $json = false, ?string &$missingParent = null): array
+    {
+        $query = array_intersect_key($query, array_flip(self::FILTERS));
+        $query += ['page' => 1, 'per_page' => self::SIZE, 'sort' => 'newest'];
+        $page = filter_var($query['page'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $grouped = $page !== false && in_array($query['per_page'], [24, '24'], true);
+        if ($grouped) {
+            $query['page'] = 1 + intdiv($page - 1, self::PAGES);
+            $query['per_page'] = self::SIZE * self::PAGES;
+        }
+        ksort($query);
+        $filters = $query;
+        unset($filters['page']);
+        $family = 'storefront:pages:v2:'.hash('sha256', serialize($filters));
+        $key = $family.':'.hash('sha256', serialize($query['page']));
+        $versionKey = $family.':order';
+        $fetch = static function () use ($client, $query, $versionKey, $json): array {
+            $response = $client->catalog($query);
+            $data = $response->json();
+            if (in_array($response->status(), [404, 410, 422], true)) {
+                // A cached miss can outlive the category index used to resolve it.
+                return [
+                    'missing_status' => $response->status(), 'error' => $data,
+                    'parent' => $client->indexedParent(
+                        $query['locale'] ?? 'uk', $query['model_slug'] ?? '', $query['category_path_slug'] ?? ''
+                    ),
+                ];
+            }
+            if ($response->clientError() && $json) {
+                throw new HttpResponseException(response()->json($data ?? ['message' => 'Invalid catalog request.'], $response->status()));
+            }
+            if (!$response->successful() || !is_array($data) || !is_array($data['products'] ?? null)
+                || !is_numeric($data['pagination']['total'] ?? null)) {
+                throw new RuntimeException('Warehouse catalog returned HTTP '.$response->status().'.');
+            }
+            $version = $data['pagination']['order_version'] ?? null;
+            if (is_string($version) && Cache::get($versionKey) !== $version) {
+                Cache::put($versionKey, $version, 172800);
+            }
+            return $data;
+        };
+
+        // An updated block invalidates older neighbours even if their TTL has not elapsed.
+        $current = static function () use ($key, $versionKey): ?array {
+            $entry = Cache::get($key);
+            $cached = $entry['data'] ?? null;
+            $version = $cached['pagination']['order_version'] ?? null;
+            return isset($cached['missing_status']) || ($cached !== null && Cache::get($versionKey, $version) === $version)
+                ? $entry : null;
+        };
+        [$fresh, $ttl] = $grouped && ($query['q'] ?? '') === '' ? [300, 86400] : [60, 300];
+        $fill = static function () use ($fetch, $key, $fresh, $ttl): array {
+            $data = $fetch();
+            $entry = ['data' => $data, 'fresh_until' => now()->getTimestamp() + $fresh];
+            Cache::put($key, $entry, $ttl);
+            return $entry;
+        };
+        try {
+            $entry = $current() ?? Cache::lock($key.':cold', 45)->block(20, static fn () => $current() ?? $fill());
+        } catch (LockTimeoutException $e) {
+            throw new RuntimeException('Catalog cache fill timed out.', 0, $e);
+        }
+        if ($entry['fresh_until'] <= now()->getTimestamp()) {
+            // Serve stale immediately. Only the first worker still seeing stale data refreshes it.
+            \Illuminate\Support\defer(static function () use ($key, $current, $fill) {
+                Cache::lock($key.':cold', 45)->get(static function () use ($current, $fill) {
+                    $latest = $current();
+                    if ($latest !== null && $latest['fresh_until'] <= now()->getTimestamp()) {
+                        $fill();
+                    }
+                });
+            }, 'refresh:'.$key, true);
+        }
+        $data = $entry['data'];
+        if (isset($data['missing_status'])) {
+            if ($json) {
+                throw new HttpResponseException(response()->json($data['error'] ?? ['message' => 'Invalid catalog request.'], $data['missing_status']));
+            }
+            $missingParent = $data['parent'] ?? null;
+            abort(404);
+        }
+        if ($grouped) {
+            $data['products'] = array_slice($data['products'], (($page - 1) % self::PAGES) * self::SIZE, self::SIZE);
+            $data['pagination'] = array_replace($data['pagination'], [
+                'page' => $page, 'per_page' => self::SIZE,
+                'last_page' => max(1, (int) ceil($data['pagination']['total'] / self::SIZE)),
+            ]);
+        }
+        return StorefrontPhotoFilter::clean($data);
+    }
+}

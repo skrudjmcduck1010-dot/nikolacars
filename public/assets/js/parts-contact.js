@@ -35,7 +35,9 @@
   const status = form?.querySelector('[role="status"]');
   let pending = false;
   let attempt = null;
-  const storageKey = 'nc-parts-callback-attempt';
+  const checkButton = document.querySelector('[data-check-part]');
+  const checkId = Number(checkButton?.dataset.checkPart);
+  const storageKey = 'nc-parts-callback-attempt' + (checkId ? ':check:' + checkId : '');
   const readCart = () => {
     try {
       const cart = JSON.parse(localStorage.getItem('nikolacars-parts-cart-v1'));
@@ -67,7 +69,12 @@
   toggle.addEventListener('click', () => setView(panel.hidden && (!form || form.hidden) ? 'contacts' : null));
   openCallback?.addEventListener('click', () => { setView('callback'); phone?.focus(); });
   form?.querySelector('[data-parts-callback-close]')?.addEventListener('click', () => { setView('contacts'); openCallback?.focus(); });
-  document.addEventListener('click', event => { if (!widget.contains(event.target)) setView(null); });
+  document.addEventListener('click', event => {
+    if (checkButton?.contains(event.target)) {
+      setView('callback');
+      phone?.focus();
+    } else if (!widget.contains(event.target)) setView(null);
+  });
   panel.addEventListener('click', event => { if (event.target.closest('a')) setView(null); });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && (!panel.hidden || (form && !form.hidden))) {
@@ -92,7 +99,9 @@
       show(form.dataset.invalid, true); phone.focus(); return;
     }
     const page = location.origin + location.pathname;
-    attempt ||= {id: crypto.randomUUID(), phone: fullPhone, page, cart: readCart(), attribution: window.ncPartsAttribution?.()};
+    // The callback carries a product reference only. Never modify or attach the shopper's cart here.
+    attempt ||= {id: crypto.randomUUID(), phone: fullPhone, page,
+      cart: checkId ? [{product_id: checkId, quantity: 1}] : readCart(), attribution: window.ncPartsAttribution?.()};
     try { sessionStorage.setItem(storageKey, JSON.stringify(attempt)); } catch (_) {}
     pending = true; submit.disabled = true; phone.readOnly = true; status.hidden = true;
     try {

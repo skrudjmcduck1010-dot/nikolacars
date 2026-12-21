@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\SkladStorefrontClient;
 use App\Services\CatalogPath;
+use App\Services\CatalogPages;
 use App\Services\ModelCatalogSeo;
 use App\Services\CategoryCatalogSeo;
 use App\Services\CatalogNavigation;
@@ -60,8 +61,39 @@ class PartsController extends Controller
         ]);
     }
 
+    private function emptySection(Request $request, string $locale, string $modelSlug, string $categoryPathSlug, bool $legacySubcategoryUrl): View|RedirectResponse|null
+    {
+        $section = config('empty_parts_sections.'.$modelSlug);
+        if ($modelSlug !== '' && is_array($section)
+            && ($section[$locale][0] ?? null) === CatalogPath::normalize($categoryPathSlug)) {
+            abort_if($request->integer('page', 1) > 1, 404);
+            $localeUrls = [
+                'uk' => '/parts/'.$modelSlug.'/'.$section['uk'][0].'/',
+                'ru' => '/ru/parts/'.$modelSlug.'/'.$section['ru'][0].'/',
+            ];
+            if ($legacySubcategoryUrl) {
+                $params = http_build_query($request->query());
+                return redirect()->away(rtrim(url($localeUrls[$locale]), '/').'/'.($params !== '' ? '?'.$params : ''), 301);
+            }
+            $modelUrl = ($locale === 'ru' ? '/ru/parts/' : '/parts/').$modelSlug.'/';
+            $heading = $section[$locale][1].' — Tesla '.$section['model'];
+
+            return view('parts.empty_section', [
+                'locale' => $locale, 'localeUrls' => $localeUrls, 'heading' => $heading,
+                'seoTitle' => $heading.' | NikolaCars', 'seoNoindex' => true,
+                'seoDescription' => $locale === 'ru' ? 'Сейчас нет товаров в наличии.' : 'Наразі немає товарів у наявності.',
+                'modelUrl' => $modelUrl, 'parentLabel' => $section[$locale][2],
+                'parentUrl' => $modelUrl.dirname($section[$locale][0]).'/',
+            ]);
+        }
+
+        return null;
+    }
+
     public function index(Request $request, SkladStorefrontClient $client): View|RedirectResponse
     {
+        abort_if($this->hasArrayFilter($request->query()), 400);
+
         if ($request->query('cart') === 'open') {
             $queryString = http_build_query($request->except('cart'));
 
@@ -119,27 +151,18 @@ class PartsController extends Controller
             }
         }
 
-        if ($modelSlug === 'model-s2-04-2016-01-2021') {
-            $target = ($locale === 'ru' ? '/ru/parts/' : '/parts/').'model-s-04-2016-01-2021/';
-            if ($categoryPathSlug !== '') {
-                $target .= str_replace('--', '/', $categoryPathSlug).'/';
-            } elseif ($categorySlug !== '') {
-                $target .= $categorySlug.'/';
-            }
-            $queryString = http_build_query($request->query());
-            $targetUrl = rtrim(url($target), '/').'/';
-
-            return redirect()->away($targetUrl.($queryString !== '' ? '?'.$queryString : ''), 301);
-        }
+        $canonicalModel = CatalogPath::canonicalModel($modelSlug);
 
         // Redirect reviewed duplicates directly, including legacy /subcategory/
         // URLs. Do not collapse repeated official taxonomy levels globally.
-        $preferredCategoryPath = CatalogPath::preferred(CatalogPath::localized($categoryPathSlug, $locale), $modelSlug);
+        $preferredCategoryPath = CatalogPath::preferred(CatalogPath::localized($categoryPathSlug, $locale), $canonicalModel);
         $preferredCategorySlug = CatalogPath::localized($categorySlug, $locale);
-        if (($categoryPathSlug !== '' && $preferredCategoryPath !== CatalogPath::normalize($categoryPathSlug))
+        if ($canonicalModel !== $modelSlug
+            || ($categoryPathSlug !== '' && $preferredCategoryPath !== CatalogPath::normalize($categoryPathSlug))
             || $preferredCategorySlug !== $categorySlug) {
+            $suffix = $preferredCategoryPath ?: $preferredCategorySlug;
             $target = ($locale === 'ru' ? '/ru/parts/' : '/parts/')
-                .($modelSlug !== '' ? $modelSlug.'/' : '').($preferredCategoryPath ?: $preferredCategorySlug).'/';
+                .($canonicalModel !== '' ? $canonicalModel.'/' : '').$suffix;
             $queryString = http_build_query($request->query());
 
             return redirect()->away(rtrim(url($target), '/').'/'.($queryString !== '' ? '?'.$queryString : ''), 301);
@@ -165,16 +188,23 @@ class PartsController extends Controller
         $catalogQuery = CatalogPath::expandedCatalogQuery($catalogQuery);
 
         try {
-            $initialCatalog = $this->cachedStorefrontPayload(
-                'storefront:catalog:v8:'.sha1(json_encode($catalogQuery, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
-                fn (): Response => $client->catalog($catalogQuery),
-                [404, 410, 422],
-            );
+            $initialCatalog = CatalogPages::read($client, $catalogQuery, false, $parent);
             $initialCatalog = $this->withPublicProducts($initialCatalog, $locale);
             $initialCatalog['navigation'] = CatalogNavigation::items($initialCatalog, $locale);
         } catch (ConnectionException|RuntimeException $exception) {
             if ($exception instanceof HttpExceptionInterface) {
                 if ($exception->getStatusCode() === 404 && $categoryPathSlug !== '') {
+                    $emptySection = $this->emptySection($request, $locale, $modelSlug, $categoryPathSlug, $legacySubcategoryUrl);
+                    if ($emptySection !== null) {
+                        return $emptySection;
+                    }
+                    if (isset($parent) && $parent !== CatalogPath::normalize($categoryPathSlug)) {
+                        // Inventory may return. Pagination of the missing child does not apply to its parent.
+                        $target = ($locale === 'ru' ? '/ru/parts/' : '/parts/').$modelSlug.'/'.$parent;
+                        $queryString = http_build_query($request->except('page'));
+
+                        return redirect()->away(rtrim(url($target), '/').'/'.($queryString !== '' ? '?'.$queryString : ''), 302);
+                    }
                     $target = ($locale === 'ru' ? '/ru/parts/' : '/parts/')
                         .($modelSlug !== '' ? $modelSlug.'/' : '');
                     $queryString = http_build_query($request->query());
@@ -189,7 +219,14 @@ class PartsController extends Controller
             }
 
             report($exception);
-            abort(503, 'Склад временно недоступен.');
+            abort(503, 'Склад временно недоступен.', ['Retry-After' => '300']);
+        }
+
+        if ($categoryPathSlug !== '' && $query === '' && (int) ($initialCatalog['pagination']['total'] ?? -1) === 0) {
+            $emptySection = $this->emptySection($request, $locale, $modelSlug, $categoryPathSlug, $legacySubcategoryUrl);
+            if ($emptySection !== null) {
+                return $emptySection;
+            }
         }
 
         if ($legacySubcategoryUrl) {
@@ -260,19 +297,27 @@ class PartsController extends Controller
             $seoTitle = implode(' — ', array_filter([$catalogLanding['title'], $pageLabel, 'NikolaCars']));
             $seoDescription = $catalogLanding['description'].($pageLabel !== '' ? ' '.$pageLabel.'.' : '');
         }
-        $seoNoindex = $query !== ''
+        $hasCatalogFilters = $query !== ''
             || $request->has('sort')
             || $request->has('model')
-            || $request->has('category')
-            || in_array($categorySlug, ['ne-viznaceno', 'ne-opredeleno'], true);
-        $seoPage = $seoNoindex ? 1 : $page;
+            || $request->has('category');
+        $seoNoindex = $hasCatalogFilters || in_array($categorySlug, ['ne-viznaceno', 'ne-opredeleno'], true);
+        // Unclassified inventory stays noindex, but each page has its own products and language pair.
+        $seoPage = $hasCatalogFilters ? 1 : $page;
+        $localizedPaths = (array) ($selection['category_path_locale_slugs'] ?? []);
+        // A missing translation must not redirect a valid sold-only path to the model root.
+        if ($categoryPathSlug !== '' && empty($localizedPaths[$locale])) {
+            $localizedPaths[$locale] = $categoryPathSlug;
+        }
         $localeUrls = $this->partsLocaleUrls(
             $modelSlug,
             $categorySlug,
-            (array) ($selection['category_path_locale_slugs'] ?? []),
+            $localizedPaths,
             $locale,
         );
-        $seoRuAlternate = CatalogPath::hasEquivalentRussianAlternate($categoryPathSlug, $locale, $modelSlug);
+        $seoUaAlternate = $categoryPathSlug === '' || !empty($localizedPaths['uk']);
+        $seoRuAlternate = ($categoryPathSlug === '' || !empty($localizedPaths['ru']))
+            && CatalogPath::hasEquivalentRussianAlternate($categoryPathSlug, $locale, $modelSlug);
 
         if (($categorySlug !== '' || $categoryPathSlug !== '')
             && '/'.trim($request->path(), '/').'/' !== $localeUrls[$locale]) {
@@ -293,6 +338,7 @@ class PartsController extends Controller
             'seoNoindex',
             'seoPage',
             'localeUrls',
+            'seoUaAlternate',
             'seoRuAlternate',
             'modelLanding',
             'catalogLanding',
@@ -334,28 +380,27 @@ class PartsController extends Controller
         return $urls;
     }
 
+    private function hasArrayFilter(array $query): bool
+    {
+        foreach (CatalogPages::FILTERS as $key) {
+            if (is_array($query[$key] ?? null)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function catalog(Request $request, SkladStorefrontClient $client, string $locale = 'uk'): JsonResponse
     {
-        $query = $request->query() + ['locale' => $locale];
+        $query = ['locale' => $locale] + $request->query();
+        if ($this->hasArrayFilter($query)) {
+            return response()->json(['message' => $locale === 'ru'
+                ? 'Укажите одно значение для каждого фильтра.'
+                : 'Вкажіть одне значення для кожного фільтра.'], 422);
+        }
         $query = CatalogPath::expandedCatalogQuery($query);
-        ksort($query);
-        $cacheKey = 'storefront:ajax-catalog:v3:'.sha1(json_encode($query, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         try {
-            $payload = Cache::flexible($cacheKey, [60, 300], function () use ($client, $query): array {
-                $response = $client->catalog($query);
-                if ($response->clientError()) {
-                    throw new \Illuminate\Http\Exceptions\HttpResponseException(
-                        response()->json($response->json() ?? ['message' => 'Invalid catalog request.'], $response->status()),
-                    );
-                }
-                if (! $response->successful() || ! is_array($response->json())) {
-                    throw new RuntimeException('Warehouse catalog response unavailable.');
-                }
-
-                return $response->json();
-            }, ['seconds' => 30]);
-
-            $payload = $this->withPublicProducts(\App\Services\StorefrontPhotoFilter::clean($payload), $locale);
+            $payload = $this->withPublicProducts(CatalogPages::read($client, $query, true), $locale);
             $payload['navigation'] = CatalogNavigation::items($payload, $locale);
 
             return response()->json($payload);
@@ -364,7 +409,7 @@ class PartsController extends Controller
         } catch (ConnectionException|RuntimeException $exception) {
             report($exception);
 
-            return response()->json(['message' => 'Склад временно недоступен. Попробуйте немного позже.'], 503);
+            return response()->json(['message' => 'Склад временно недоступен. Попробуйте немного позже.'], 503, ['Retry-After' => '300']);
         }
     }
 
@@ -388,9 +433,17 @@ class PartsController extends Controller
             }
 
             report($exception);
-            abort(503, 'Склад временно недоступен.');
+            abort(503, 'Склад временно недоступен.', ['Retry-After' => '300']);
         }
 
+        $needsCheck = ($productData['availability_status'] ?? '') === 'needs_check';
+        if ($needsCheck) {
+            $productData['price_uah'] = null;
+            $productData['condition'] = null;
+        }
+        if ($needsCheck || ($productData['availability_status'] ?? '') === 'out_of_stock') {
+            $productData['quantity'] = 0;
+        }
         $canonicalSegment = $this->productUrlSlug($productData, $product);
         $productData['url_slug'] = $canonicalSegment;
         // Recommendations must point to available stock, including on sold pages.
@@ -399,7 +452,7 @@ class PartsController extends Controller
             $productData[$key] = collect($productData[$key] ?? [])
                 ->filter(function ($item) use (&$recommendedIds): bool {
                     if (! is_array($item) || (int) ($item['quantity'] ?? 0) <= 0
-                        || ($item['availability_status'] ?? '') === 'sold'
+                        || in_array($item['availability_status'] ?? '', ['sold', 'out_of_stock', 'needs_check'], true)
                         || (int) ($item['id'] ?? 0) <= 0
                         || in_array((int) $item['id'], $recommendedIds, true)) {
                         return false;
@@ -441,6 +494,13 @@ class PartsController extends Controller
         $hasPrice = $priceValue > 0;
         $hasStock = (int) ($productData['quantity'] ?? 0) > 0;
         $isSold = ($productData['availability_status'] ?? '') === 'sold';
+        if ($isSold) {
+            $seoTitle = 'Продано — '.$seoTitle;
+        } elseif ($needsCheck) {
+            $seoTitle = $productTitle.' — '.$articleDisplay.($locale === 'ru' ? ' | Уточнить наличие' : ' | Уточнити наявність');
+        } elseif (!$hasStock) {
+            $seoTitle = ($locale === 'ru' ? 'Нет в наличии — ' : 'Немає в наявності — ').$seoTitle;
+        }
         $price = number_format($priceValue, 0, '.', ' ');
         $priceDescription = $hasPrice
             ? $price.' грн'
@@ -453,6 +513,19 @@ class PartsController extends Controller
         $seoDescription = $productTitle.', '.mb_strtolower($articleLabel).' '.$article.' — '.$priceDescription.'. '.$availabilityDescription;
         if (! empty($productData['reviewed_fitment'])) {
             $seoDescription = $productTitle.' — '.$articleDisplay.'. '.$productData['compatibility'].'.';
+        }
+        if ($isSold && !empty($productData['reviewed_fitment'])) {
+            $seoDescription = $availabilityDescription.' '.$seoDescription;
+        } elseif ($isSold) {
+            $seoDescription = $availabilityDescription.' '.$productTitle.', '.mb_strtolower($articleLabel).' '.$article.'. '
+                .($locale === 'ru' ? 'Проверьте другие предложения в каталоге Tesla.' : 'Перевірте інші пропозиції в каталозі Tesla.');
+        } elseif ($needsCheck) {
+            $seoDescription = $productTitle.' — '.$articleDisplay.'. '.($locale === 'ru'
+                ? 'Оставьте номер телефона. Менеджер NikolaCars уточнит наличие и состояние детали и перезвонит.'
+                : 'Залиште номер телефону. Менеджер NikolaCars уточнить наявність і стан деталі та передзвонить.');
+        } elseif (!$hasStock) {
+            $seoDescription = $availabilityDescription.' '.$productTitle.' — '.$articleDisplay.'. '
+                .($locale === 'ru' ? 'Подберём замену по VIN.' : 'Підберемо заміну за VIN.');
         }
         $productData['description'] = $this->generateProductDescription(
             $productData,
@@ -778,11 +851,15 @@ class PartsController extends Controller
                 $details[] = 'Цвет: '.$color.'.';
             }
 
+            if (($product['availability_status'] ?? '') === 'needs_check') {
+                return implode(' ', $details);
+            }
+            if (!$isSold && $quantity === 0) {
+                return implode(' ', $details)."\n\n".'Этой детали нет в наличии. Для подбора замены сообщите VIN автомобиля и артикул детали.';
+            }
             $availability = $isSold
                 ? 'Эта запчасть продана. Посмотрите похожие запчасти в каталоге.'
-                : ($quantity > 0
-                    ? 'Запчасть в наличии на складе NikolaCars: '.$quantity.' шт.'
-                    : 'Наличие запчасти уточняйте у менеджера NikolaCars.');
+                : 'Запчасть в наличии на складе NikolaCars: '.$quantity.' шт.';
 
             $priceSentence = $isSold && $hasPrice
                 ? 'Последняя указанная цена — '.$price.' грн.'
@@ -810,11 +887,15 @@ class PartsController extends Controller
             $details[] = 'Колір: '.$color.'.';
         }
 
+        if (($product['availability_status'] ?? '') === 'needs_check') {
+            return implode(' ', $details);
+        }
+        if (!$isSold && $quantity === 0) {
+            return implode(' ', $details)."\n\n".'Цієї деталі немає в наявності. Для підбору заміни повідомте VIN автомобіля та артикул деталі.';
+        }
         $availability = $isSold
             ? 'Цю запчастину продано. Перегляньте схожі запчастини в каталозі.'
-            : ($quantity > 0
-                ? 'Запчастина є в наявності на складі NikolaCars: '.$quantity.' шт.'
-                : 'Наявність запчастини уточнюйте у менеджера NikolaCars.');
+            : 'Запчастина є в наявності на складі NikolaCars: '.$quantity.' шт.';
 
         $priceSentence = $isSold && $hasPrice
             ? 'Остання вказана ціна — '.$price.' грн.'

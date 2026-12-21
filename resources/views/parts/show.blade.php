@@ -4,6 +4,7 @@
 @php
   $isRu = $locale === 'ru';
   $isSold = ($product['availability_status'] ?? '') === 'sold';
+  $outOfStock = !$isSold && (int) ($product['quantity'] ?? 0) <= 0;
   $catalogUrl = $isRu ? '/ru/parts/' : '/parts/';
   $images = collect($product['images'] ?? [])->filter()->values();
   if ($images->isEmpty() && !empty($product['image_url'])) $images = collect([$product['image_url']]);
@@ -79,21 +80,18 @@
 
     @include('parts._product_details')
 
-    @if($isSold)
+    @if($isSold || $outOfStock)
       @include('parts._sold_recommendations')
-    @endif
-
-    @if(!$isSold && $similarProducts->isNotEmpty())
+    @elseif($similarProducts->isNotEmpty())
       <section class="product-recommendations">
         <div class="product-recommendations-heading">
-          <h2>{{ $isSold ? ($isRu ? 'Похожие запчасти в наличии' : 'Схожі запчастини в наявності') : ($isRu ? 'Похожие товары' : 'Схожі товари') }}</h2>
-          @if($isSold)<p>{{ $isRu ? 'Совместимость с вашим автомобилем уточняйте по VIN.' : 'Сумісність із вашим автомобілем уточнюйте за VIN.' }}</p>@endif
+          <h2>{{ $isRu ? 'Похожие товары' : 'Схожі товари' }}</h2>
         </div>
         @include('parts._recommendation_cards', ['products' => $similarProducts])
       </section>
     @endif
 
-    @if($subcategoryProducts->isNotEmpty() && (!$isSold || $similarProducts->isNotEmpty()))
+    @if($subcategoryProducts->isNotEmpty() && ((!$isSold && !$outOfStock) || $similarProducts->isNotEmpty()))
       <section class="product-recommendations">
         <div class="product-recommendations-heading">
           <h2>{{ $isSold ? ($isRu ? 'Другие запчасти в наличии' : 'Інші запчастини в наявності') : ($isRu ? 'Другие товары из подкатегории' : 'Інші товари з підкатегорії') }}</h2>
@@ -106,7 +104,9 @@
         </div>
       </section>
     @endif
-    @if($isSold)
+    @if($outOfStock)
+      @include('parts._delivery_and_returns')
+    @elseif($isSold)
       <details class="product-sold-archive">
         <summary>{{ $isRu ? 'Описание, доставка и возврат' : 'Опис, доставка та повернення' }}</summary>
         @if(!empty($product['description']))

@@ -15,6 +15,13 @@ final class CatalogPath
     // Battery roots stay distinct; only individually reviewed inner levels merge.
     private const PREFERRED_PATHS = [
         'model-y-01-2020-01-2025' => [
+            'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku/nakladki-pidkapotnogo-vidsiku' => 'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku',
+            'naruznaia-furnitura/nakladki-podkapotnogo-otseka/nakladki-podkapotnogo-otseka' => 'naruznaia-furnitura/nakladki-podkapotnogo-otseka',
+            'rulyovii-mexanizm/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki' => 'rulyovii-mexanizm/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki',
+            'rulevoi-mexanizm/rulevaia-reika-i-nizniaia-cast-rulevoi-kolonki/rulevaia-reika-i-nizniaia-cast-rulevoi-kolonki' => 'rulevoi-mexanizm/rulevaia-reika-i-nizniaia-cast-rulevoi-kolonki',
+            // 2026-12-21: same parent and child inventories in both locales, also reviewed globally.
+            'informaciino-rozvazalna-sistema/kompiuter-avtomobilia/kompiuter-avtomobilia' => 'informaciino-rozvazalna-sistema/kompiuter-avtomobilia',
+            'informacionno-razvlekatelnaia-sistema/kompiuter-avtomobilia/kompiuter-avtomobilia' => 'informacionno-razvlekatelnaia-sistema/kompiuter-avtomobilia',
             'visokovoltna-sistema/visokovoltni-provoda' => 'visokovoltna-sistema/visokovoltni-provoda/visokovoltni-provoda',
             'vysokovoltnaia-sistema/vysokovoltnye-provoda' => 'vysokovoltnaia-sistema/vysokovoltnye-provoda/vysokovoltnye-provoda',
             'perednii-motor/peredni-pivosi' => 'perednii-motor/peredni-pivosi/peredni-pivosi',
@@ -33,6 +40,8 @@ final class CatalogPath
             'vysokovoltnaia-batareia/vysokovoltnaia-batareia/vysokovoltnaia-batareia' => 'vysokovoltnaia-batareia',
         ],
         'model-3-06-2017-12-2023' => [
+            'rulyovii-mexanizm/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki' => 'rulyovii-mexanizm/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki',
+            'rulevoi-mexanizm/rulevaia-reika-i-nizniaia-cast-rulevoi-kolonki/rulevaia-reika-i-nizniaia-cast-rulevoi-kolonki' => 'rulevoi-mexanizm/rulevaia-reika-i-nizniaia-cast-rulevoi-kolonki',
             'galma/pedal-galma' => 'galma/pedal-galma/pedal-galma',
             'tormoza/pedal-tormoza' => 'tormoza/pedal-tormoza/pedal-tormoza',
             'perednii-motor/peredni-pivosi/peredni-pivosi' => 'perednii-motor/peredni-pivosi',
@@ -67,6 +76,11 @@ final class CatalogPath
             'vysokovoltnaia-batareia/vysokovoltnaia-batareia/vysokovoltnaia-batareia' => 'vysokovoltnaia-batareia',
         ],
         'model-s-04-2016-01-2021' => [
+            'zovnisnia-furnitura/pidkrilki/pidkrilki' => 'zovnisnia-furnitura/pidkrilki',
+            'naruznaia-furnitura/podkrylki/podkrylki' => 'naruznaia-furnitura/podkrylki',
+            // 2026-12-21: same parent and child inventories in both locales, also reviewed globally.
+            'visokovoltna-sistema/bortovii-zariadnii-modul-cardzer/bortovii-zariadnii-modul-cardzer' => 'visokovoltna-sistema/bortovii-zariadnii-modul-cardzer',
+            'vysokovoltnaia-sistema/bortovoi-zariadnyi-modul-cardzer/bortovoi-zariadnyi-modul-cardzer' => 'vysokovoltnaia-sistema/bortovoi-zariadnyi-modul-cardzer',
             'diski-i-sini/diski' => 'diski-i-sini/diski/diski',
             'diski-i-siny/diski' => 'diski-i-siny/diski/diski',
             'rulyovii-mexanizm/verxnia-castina-rulyovoyi-kolonki-i-kermo/verxnia-castina-rulyovoyi-kolonki-i-kermo' => 'rulyovii-mexanizm/verxnia-castina-rulyovoyi-kolonki-i-kermo',
@@ -77,6 +91,10 @@ final class CatalogPath
             'tormoza/pedal-tormoza/pedal-tormoza' => 'tormoza/pedal-tormoza',
         ],
         'model-3-highland-01-2024' => [
+            'visokovoltna-sistema/visokovoltni-provoda/visokovoltni-provoda' => 'visokovoltna-sistema/visokovoltni-provoda',
+            'vysokovoltnaia-sistema/vysokovoltnye-provoda/vysokovoltnye-provoda' => 'vysokovoltnaia-sistema/vysokovoltnye-provoda',
+            'zovnisnia-furnitura/podium-nomernogo-znaka/podium-nomernogo-znaka' => 'zovnisnia-furnitura/podium-nomernogo-znaka',
+            'naruznaia-furnitura/podium-nomernogo-znaka/podium-nomernogo-znaka' => 'naruznaia-furnitura/podium-nomernogo-znaka',
             'diski-i-sini/diski' => 'diski-i-sini/diski/diski',
             'diski-i-siny/diski' => 'diski-i-siny/diski/diski',
             'galma/elektromexanicnii-pidsiliuvac-galm/elektromexanicnii-pidsiliuvac-galm' => 'galma/elektromexanicnii-pidsiliuvac-galm',
@@ -90,6 +108,10 @@ final class CatalogPath
             'naruznaia-furnitura/obsivka-proema-kryski-bagaznika/obsivka-proema-kryski-bagaznika' => 'naruznaia-furnitura/obsivka-proema-kryski-bagaznika',
         ],
         '' => [
+            'visokovoltna-batareia/visokovoltna-batareia/visokovoltna-batareia' => 'visokovoltna-batareia/visokovoltna-batareia',
+            'vysokovoltnaia-batareia/vysokovoltnaia-batareia/vysokovoltnaia-batareia' => 'vysokovoltnaia-batareia/vysokovoltnaia-batareia',
+            'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku/nakladki-pidkapotnogo-vidsiku' => 'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku',
+            'naruznaia-furnitura/nakladki-podkapotnogo-otseka/nakladki-podkapotnogo-otseka' => 'naruznaia-furnitura/nakladki-podkapotnogo-otseka',
             'diski-i-sini/diski' => 'diski-i-sini/diski/diski',
             'diski-i-siny/diski' => 'diski-i-siny/diski/diski',
             'galma/pedal-galma' => 'galma/pedal-galma/pedal-galma',
@@ -127,12 +149,23 @@ final class CatalogPath
             'informacionno-razvlekatelnaia-sistema/antenna-wi-fi/antenna-wi-fi' => 'informacionno-razvlekatelnaia-sistema/antenna-wi-fi',
         ],
         'model-x-09-2015-02-2021' => [
+            'vnutrisnje-ozdoblennia/ozdoblennia-zadnyogo-bagaznogo-vidsiku/ozdoblennia-zadnyogo-bagaznogo-vidsiku' => 'vnutrisnje-ozdoblennia/ozdoblennia-zadnyogo-bagaznogo-vidsiku',
+            'vnutrenniaia-otdelka/oblicovka-zadnego-bagaznogo-otseka/obsivka-zadnego-bagaznogo-otseka' => 'vnutrenniaia-otdelka/oblicovka-zadnego-bagaznogo-otseka',
             'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku/nakladki-pidkapotnogo-vidsiku' => 'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku',
             'naruznaia-furnitura/nakladki-podkapotnogo-otseka/nakladki-podkapotnogo-otseka' => 'naruznaia-furnitura/nakladki-podkapotnogo-otseka',
             'galma/elektromexanicnii-pidsiliuvac-galm/elektromexanicnii-pidsiliuvac-galm' => 'galma/elektromexanicnii-pidsiliuvac-galm',
             'tormoza/elektromexaniceskii-usilitel-tormozov/elektromexaniceskii-usilitel-tormozov' => 'tormoza/elektromexaniceskii-usilitel-tormozov',
         ],
     ];
+
+    public static function canonicalModel(string $slug): string
+    {
+        return match ($slug) {
+            'model-s2-04-2016-01-2021' => 'model-s-04-2016-01-2021',
+            'model-y' => 'model-y-01-2020-01-2025',
+            default => $slug,
+        };
+    }
 
     public static function preferred(string $path, string $modelSlug = ''): string
     {

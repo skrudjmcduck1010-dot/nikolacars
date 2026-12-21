@@ -2,7 +2,7 @@
 <a class="header-phone" href="tel:+380501753084" data-header-phone aria-label="{{ $headerCartRu ? 'Позвонить' : 'Зателефонувати' }}">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .3 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.4 1.8.6 2.8.7a2 2 0 0 1 1.8 2.1z"/></svg>
 </a>
-<a class="header-cart" href="{{ $headerCartRu ? '/ru/parts/?cart=open' : '/parts/?cart=open' }}" data-header-cart aria-label="{{ $headerCartRu ? 'Открыть корзину' : 'Відкрити кошик' }}" data-cart-label="{{ $headerCartRu ? 'Открыть корзину' : 'Відкрити кошик' }}">
+<a class="header-cart" href="{{ $headerCartRu ? '/ru/parts/#cart' : '/parts/#cart' }}" data-header-cart aria-label="{{ $headerCartRu ? 'Открыть корзину' : 'Відкрити кошик' }}" data-cart-label="{{ $headerCartRu ? 'Открыть корзину' : 'Відкрити кошик' }}">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 2-1.6L22 7H6"/><circle cx="10" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></svg>
   <span class="header-cart-count" data-header-cart-count aria-live="polite" hidden>0</span>
 </a>

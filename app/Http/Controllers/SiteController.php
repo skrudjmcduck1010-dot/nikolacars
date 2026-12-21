@@ -114,7 +114,7 @@ class SiteController extends Controller
         abort_unless(in_array($locale, ['uk', 'ru'], true), 404);
 
         $xml = Cache::flexible(
-            'sitemap:parts:'.$locale.':xml:v10',
+            'sitemap:parts:'.$locale.':xml:v12',
             [3600, 604800],
             function () use ($locale, $storefront): string {
                 $partsIndex = $this->partsIndex($storefront);
@@ -124,7 +124,7 @@ class SiteController extends Controller
 
                 foreach (($sections['models'] ?? []) as $model) {
                     if (! empty($model['slug'])) {
-                        $paths[] = [$prefix.'/'.$model['slug'], $partsIndex['updated_at'] ?? null];
+                        $paths[] = [$prefix.'/'.CatalogPath::canonicalModel($model['slug']), $partsIndex['updated_at'] ?? null];
                     }
                 }
 
@@ -143,7 +143,7 @@ class SiteController extends Controller
                         && ! empty($section['category_slug'])
                         && ! in_array($section['category_slug'], self::NON_INDEXABLE_CATEGORY_SLUGS, true)) {
                         $paths[] = [
-                            $prefix.'/'.$section['model_slug'].'/'.CatalogPath::localized($section['category_slug'], $locale),
+                            $prefix.'/'.CatalogPath::canonicalModel($section['model_slug']).'/'.CatalogPath::localized($section['category_slug'], $locale),
                             $partsIndex['updated_at'] ?? null,
                         ];
                     }
@@ -169,22 +169,51 @@ class SiteController extends Controller
     protected function partsIndex(SkladStorefrontClient $storefront): array
     {
         try {
-            return Cache::remember('sitemap:parts-index:v7', now()->addHour(), function () use ($storefront): array {
+            return Cache::remember('sitemap:parts-index:v8', now()->addHour(), function () use ($storefront): array {
                 $response = $storefront->seoIndex();
-                if (! $response->successful() || ! is_array($response->json())) {
-                    throw new RuntimeException('Warehouse SEO index returned HTTP '.$response->status().'.');
+                $payload = $response->json();
+                if (! $response->successful() || ! $this->validPartsIndex($payload)) {
+                    throw new RuntimeException('Invalid warehouse SEO index, HTTP '.$response->status().'.');
                 }
 
-                $payload = $response->json();
-                Cache::put('sitemap:parts-index:stale:v7', $payload, now()->addDays(7));
+                Cache::put('sitemap:parts-index:stale:v8', $payload, now()->addDays(7));
 
                 return $payload;
             });
         } catch (ConnectionException|RuntimeException $exception) {
             report($exception);
 
-            return Cache::get('sitemap:parts-index:stale:v7', Cache::get('sitemap:parts-index:stale:v6', Cache::get('sitemap:parts-index:stale:v5', [])));
+            foreach (['v8', 'v7', 'v6', 'v5'] as $version) {
+                $backup = Cache::get('sitemap:parts-index:stale:'.$version);
+                if ($this->validPartsIndex($backup)) {
+                    return $backup;
+                }
+            }
+
+            // Never cache a one-URL sitemap during an upstream outage.
+            abort(503, 'Sitemap temporarily unavailable', ['Retry-After' => '300', 'Cache-Control' => 'no-store']);
         }
+    }
+
+    private function validPartsIndex(mixed $payload): bool
+    {
+        if (!is_array($payload['products'] ?? null) || !$payload['products']) {
+            return false;
+        }
+        foreach (['uk', 'ru'] as $language) {
+            foreach (['models', 'categories', 'sections'] as $key) {
+                if (!is_array($payload['locales'][$language][$key] ?? null) || !$payload['locales'][$language][$key]) {
+                    return false;
+                }
+            }
+        }
+        foreach ($payload['products'] as $product) {
+            if (empty($product['id']) || empty($product['url_slug'])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected function sitemapItems(array $paths): array
@@ -201,7 +230,15 @@ class SiteController extends Controller
             $items[$url] = array_filter([
                 'loc' => $url,
                 'lastmod' => $lastModified ? substr((string) $lastModified, 0, 10) : null,
-                'images' => $images ?: null,
+                'images' => array_values(array_filter($images, static function ($image): bool {
+                    if (!is_string($image) || !filter_var($image, FILTER_VALIDATE_URL)) {
+                        return false;
+                    }
+                    $host = strtolower((string) parse_url($image, PHP_URL_HOST));
+                    return parse_url($image, PHP_URL_SCHEME) === 'https'
+                        && !str_ends_with($host, '.test') && !str_ends_with($host, '.local')
+                        && $host !== 'localhost' && !filter_var(trim($host, '[]'), FILTER_VALIDATE_IP);
+                })),
             ]);
         }
 

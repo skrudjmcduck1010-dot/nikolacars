@@ -3,15 +3,23 @@
   <div class="product-code-line">{{ collect([$product['display_part_number'] ?? $product['part_number'] ?? null, !empty($product['sku']) ? ($isRu ? 'Код склада: ' : 'Код складу: ').$product['sku'] : null, $product['vin'] ?? null])->filter()->implode(' · ') }}</div>
   <div class="product-category-label">{{ $product['category_path'] ?? '' }}</div>
 
-  @if(!$isSold)
+  @if(($product['availability_status'] ?? '') === 'needs_check')
+    <div class="product-check-panel">
+      <strong>{{ $isRu ? 'Требуется проверка наличия и состояния' : 'Потрібна перевірка наявності та стану' }}</strong>
+      <p>{{ $isRu ? 'Оставьте номер телефона. Менеджер проверит деталь и перезвонит в рабочее время.' : 'Залиште номер телефону. Менеджер перевірить деталь і передзвонить у робочий час.' }}</p>
+      <button type="button" data-check-part="{{ $product['id'] }}" aria-controls="partsCallbackPanel">{{ $isRu ? 'Отправить запрос менеджеру' : 'Надіслати запит менеджеру' }}</button>
+      <noscript><a href="tel:+380990698380">+38 (099) 069 83 80</a></noscript>
+    </div>
+  @elseif(!$isSold)
   <div class="product-buy-box">
     @php
       $hasPrice = (float) ($product['price_uah'] ?? 0) > 0;
       $hasStock = (int) ($product['quantity'] ?? 0) > 0;
     @endphp
-    @if(!$isSold)
+    @if($hasStock || $hasPrice)
       <div class="product-detail-price{{ $hasPrice ? '' : ' product-detail-price-on-request' }}">
         @if($hasPrice)
+          @if(!$hasStock)<small>{{ $isRu ? 'Последняя цена' : 'Остання ціна' }}</small>@endif
           {{ number_format((float) $product['price_uah'], 0, '.', ' ') }} грн
         @else
           <strong>{{ $isRu ? 'Цену уточняйте по телефону' : 'Ціну уточнюйте за телефоном' }}</strong>
@@ -26,7 +34,9 @@
       data-added-label="{{ $isRu ? 'В корзине' : 'У кошику' }}"
       aria-pressed="false"
     >{{ $isRu ? 'Добавить в корзину' : 'Додати в кошик' }}</button>@endif
-    @if(!$hasPrice)
+    @if(!$hasStock)
+      <a class="product-call-button" href="tel:+380990698380">{{ $isRu ? 'Подобрать замену по VIN' : 'Підібрати заміну за VIN' }}</a>
+    @elseif(!$hasPrice)
       <a class="product-call-button" href="tel:+380501753084">{{ $isRu ? 'Позвонить' : 'Зателефонувати' }}</a>
     @endif
   </div>
