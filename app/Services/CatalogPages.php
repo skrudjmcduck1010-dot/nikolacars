@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
@@ -11,6 +12,8 @@ final class CatalogPages
 {
     private const SIZE = 24;
     private const PAGES = 4; // The storefront API accepts at most 100 products.
+    private const FILL_LOCK = 75; // Catalog, category index, then a possible legacy-path retry.
+    private const BROWSE_TTL = 172800;
 
     public const FILTERS = [
         'locale', 'model', 'model_slug', 'category', 'category_slug', 'category_path_slug',
@@ -53,8 +56,9 @@ final class CatalogPages
                 throw new RuntimeException('Warehouse catalog returned HTTP '.$response->status().'.');
             }
             $version = $data['pagination']['order_version'] ?? null;
-            if (is_string($version) && Cache::get($versionKey) !== $version) {
-                Cache::put($versionKey, $version, 172800);
+            if (is_string($version)) {
+                // Keep the order guard longer than any surviving block, even on unchanged refreshes.
+                Cache::put($versionKey, $version, self::BROWSE_TTL + 3600);
             }
             return $data;
         };
@@ -69,20 +73,31 @@ final class CatalogPages
         };
         [$fresh, $ttl] = $grouped && ($query['q'] ?? '') === '' ? [300, 86400] : [60, 300];
         $fill = static function () use ($fetch, $key, $fresh, $ttl): array {
-            $data = $fetch();
+            if (Cache::has($key.':backoff')) {
+                throw new RuntimeException('Catalog block temporarily unavailable.');
+            }
+            try {
+                $data = $fetch();
+            } catch (HttpResponseException $e) {
+                throw $e;
+            } catch (ConnectionException|RuntimeException $e) {
+                // Never replace or extend the last successful block on a failed refresh.
+                Cache::put($key.':backoff', true, 30);
+                throw $e;
+            }
             $entry = ['data' => $data, 'fresh_until' => now()->getTimestamp() + $fresh];
-            Cache::put($key, $entry, $ttl);
+            Cache::put($key, $entry, $ttl === 86400 && !isset($data['missing_status']) ? self::BROWSE_TTL : $ttl);
             return $entry;
         };
         try {
-            $entry = $current() ?? Cache::lock($key.':cold', 45)->block(20, static fn () => $current() ?? $fill());
+            $entry = $current() ?? Cache::lock($key.':cold', self::FILL_LOCK)->block(20, static fn () => $current() ?? $fill());
         } catch (LockTimeoutException $e) {
-            throw new RuntimeException('Catalog cache fill timed out.', 0, $e);
+            $entry = $current() ?? throw new RuntimeException('Catalog cache fill timed out.', 0, $e);
         }
-        if ($entry['fresh_until'] <= now()->getTimestamp()) {
+        if ($entry['fresh_until'] <= now()->getTimestamp() && !Cache::has($key.':backoff')) {
             // Serve stale immediately. Only the first worker still seeing stale data refreshes it.
             \Illuminate\Support\defer(static function () use ($key, $current, $fill) {
-                Cache::lock($key.':cold', 45)->get(static function () use ($current, $fill) {
+                Cache::lock($key.':cold', self::FILL_LOCK)->get(static function () use ($current, $fill) {
                     $latest = $current();
                     if ($latest !== null && $latest['fresh_until'] <= now()->getTimestamp()) {
                         $fill();

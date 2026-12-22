@@ -45,6 +45,12 @@ class SkladStorefrontClient
         if ($path === '' || ! in_array($response->status(), [404, 422], true)) {
             return $response;
         }
+        // Known full paths have their own empty view. The catalog is still queried
+        // first so returning inventory takes precedence over the historical list.
+        $section = config('empty_parts_sections', [])[$query['model_slug'] ?? ''] ?? [];
+        if (($section[$query['locale'] ?? 'uk'][0] ?? null) === CatalogPath::normalize($path)) {
+            return $response;
+        }
 
         // Resolve old shortened paths from the actual taxonomy, never by guessing
         // or changing warehouse categories. A valid exact path always wins.
@@ -74,7 +80,7 @@ class SkladStorefrontClient
             }
         }
 
-        if (count($matches) !== 1) {
+        if (count($matches) !== 1 || isset($matches[$path])) {
             return $response;
         }
 
