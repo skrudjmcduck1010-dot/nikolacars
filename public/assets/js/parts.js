@@ -17,10 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sort: initialParams.get('sort') || 'newest',
     page: Math.max(1, Number(initialParams.get('page')) || 1), lastPage: 1, models: [], categories: [], products: [], total: 0
   };
-  const cartKey = 'nikolacars-parts-cart-v1';
-  let cart = JSON.parse(localStorage.getItem(cartKey) || '[]').filter(item => Number(item?.price_uah) > 0);
-  let cityTimer;
-  let warehouseTimer;
+  let cart = window.ncCartStorage.read().filter(item => Number(item?.price_uah) > 0);
   let searchTimer;
   let searchAbort;
   let searchSuggestionQuery = '';
@@ -37,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ? money(product.price_uah)
     : `<strong>${escapeHtml(t.priceOnRequest)} ${escapeHtml(t.byPhone)}</strong><span><a href="tel:+380501753084">${escapeHtml(t.pricePhone)}</a></span>`;
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
-  const saveCart = () => { localStorage.setItem(cartKey, JSON.stringify(cart)); renderCart(); renderProducts(); };
+  const saveCart = () => { window.ncCartStorage.write(cart); renderCart(); renderProducts(); };
   const sectionUrl = (modelSlug = '', categorySlug = '') => {
     const base = root.dataset.catalogBase;
     if (modelSlug && categorySlug) return `${base}/${modelSlug}/${categorySlug}/`;
@@ -396,7 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function openCart() { window.ncCartModal.open(); }
-  window.addEventListener('nc:cart-edited', () => { cart = JSON.parse(localStorage.getItem(cartKey) || '[]'); renderCart(); renderProducts(); });
+  window.addEventListener('nc:cart-edited', () => { cart = window.ncCartStorage.read(); renderCart(); renderProducts(); });
   window.addEventListener('nc:checkout', () => { openCheckout(); $('[name="client_first_name"]').focus(); });
   function openCheckout() { location.href = root.dataset.locale === 'ru' ? '/ru/parts/checkout/' : '/parts/checkout/'; }
   function closeCart() {
@@ -473,61 +470,14 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-np-fields]').hidden = input.form.delivery_method.value !== 'nova_poshta';
   }));
 
-  async function suggestions(url, params, container, select) {
-    const response = await fetch(`${url}?${new URLSearchParams(params)}`, { headers: { Accept: 'application/json' } });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Directory error');
-    container.innerHTML = data.map(item => `<button type="button" data-ref="${escapeHtml(item.ref)}" data-description="${escapeHtml(item.description)}">${escapeHtml(item.description)}</button>`).join('');
-    $$('button', container).forEach(button => button.addEventListener('click', () => { select(button.dataset.ref, button.dataset.description); container.innerHTML = ''; }));
-  }
-
-  const cityInput = $('input[name="nova_poshta_city"]');
-  const warehouseInput = $('input[name="nova_poshta_warehouse"]');
-  cityInput.addEventListener('input', () => {
-    cityInput.form.nova_poshta_city_ref.value = ''; warehouseInput.value = ''; warehouseInput.form.nova_poshta_warehouse_ref.value = ''; warehouseInput.disabled = true;
-    clearTimeout(cityTimer); if (cityInput.value.trim().length < 2) return;
-    cityTimer = setTimeout(() => suggestions(root.dataset.citiesUrl, { query: cityInput.value.trim() }, $('[data-city-suggestions]'), (ref, description) => {
-      cityInput.value = description; cityInput.form.nova_poshta_city_ref.value = ref; warehouseInput.disabled = false; warehouseInput.focus();
-    }).catch(() => {}), 300);
-  });
-  warehouseInput.addEventListener('input', () => {
-    warehouseInput.form.nova_poshta_warehouse_ref.value = ''; clearTimeout(warehouseTimer);
-    const cityRef = warehouseInput.form.nova_poshta_city_ref.value; if (!cityRef || warehouseInput.value.trim().length < 1) return;
-    warehouseTimer = setTimeout(() => suggestions(root.dataset.warehousesUrl, { city_ref: cityRef, query: warehouseInput.value.trim() }, $('[data-warehouse-suggestions]'), (ref, description) => {
-      warehouseInput.value = description; warehouseInput.form.nova_poshta_warehouse_ref.value = ref;
-    }).catch(() => {}), 300);
+  window.ncBindPartsOrder({
+    root, t,
+    readCart: () => cart,
+    clearCart: () => { cart = []; saveCart(); },
+    requireItems: false,
+    onReset: closeCart,
   });
 
-  $('[data-order-form]').addEventListener('submit', async event => {
-    event.preventDefault();
-    const form = event.currentTarget; const errorBox = $('[data-order-error]'); errorBox.hidden = true;
-    if (!form.reportValidity()) return;
-    if (form.delivery_method.value === 'nova_poshta' && (!form.nova_poshta_city_ref.value || !form.nova_poshta_warehouse_ref.value)) {
-      errorBox.textContent = t.required; errorBox.hidden = false; return;
-    }
-    $('[data-success]').hidden = true;
-    const afterHoursNotice = $('[data-success-after-hours]');
-    if (afterHoursNotice) afterHoursNotice.hidden = true;
-    const submit = $('.checkout-submit', form); submit.disabled = true;
-    const data = Object.fromEntries(new FormData(form).entries());
-    data.items = cart.map(item => ({ product_id: item.id, quantity: item.quantity }));
-    const attribution = window.ncPartsAttribution?.();
-    if (attribution) data.attribution = attribution;
-    data.request_id = await window.ncLeadRequest?.requestId('parts_order', data) || crypto.randomUUID();
-    try {
-      const response = await fetch(root.dataset.orderUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content }, body: JSON.stringify(data) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || Object.values(result.errors || {}).flat()[0] || t.orderError);
-      window.ncLeadRequest?.complete('parts_order', { ok: true });
-      window.ncAnalytics?.lead('parts_order', { request_id: data.request_id, crm_saved: true });
-      cart = []; saveCart(); form.reset(); closeCart();
-      if (afterHoursNotice) afterHoursNotice.hidden = result.after_hours !== true;
-      $('[data-success-text]').textContent = t.success.replace(':number', result.number); $('[data-success]').hidden = false;
-    } catch (error) { errorBox.textContent = error.message || t.orderError; errorBox.hidden = false; }
-    finally { submit.disabled = false; }
-  });
-
-  cart = cart.filter(item => item && Number.isInteger(item.id));
   $('[data-filter-form] input[name="q"]').value = state.q;
   if ($(`[data-sort] option[value="${CSS.escape(state.sort)}"]`)) {
     $('[data-sort]').value = state.sort;

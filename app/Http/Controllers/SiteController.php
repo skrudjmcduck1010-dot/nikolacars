@@ -6,11 +6,10 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Services\SkladStorefrontClient;
 use App\Services\CatalogPath;
-use Illuminate\Http\Client\ConnectionException;
+use App\Services\SitemapPartsIndex;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Response;
-use RuntimeException;
 
 class SiteController extends Controller
 {
@@ -117,7 +116,7 @@ class SiteController extends Controller
             'sitemap:parts:'.$locale.':xml:v12',
             [3600, 604800],
             function () use ($locale, $storefront): string {
-                $partsIndex = $this->partsIndex($storefront);
+                $partsIndex = SitemapPartsIndex::read($storefront);
                 $prefix = $locale === 'ru' ? '/ru/parts' : '/parts';
                 $paths = [[$prefix, $partsIndex['updated_at'] ?? null]];
                 $sections = $partsIndex['locales'][$locale] ?? [];
@@ -164,56 +163,6 @@ class SiteController extends Controller
         );
 
         return $this->xmlResponse($request, $xml, 3600);
-    }
-
-    protected function partsIndex(SkladStorefrontClient $storefront): array
-    {
-        try {
-            return Cache::remember('sitemap:parts-index:v8', now()->addHour(), function () use ($storefront): array {
-                $response = $storefront->seoIndex();
-                $payload = $response->json();
-                if (! $response->successful() || ! $this->validPartsIndex($payload)) {
-                    throw new RuntimeException('Invalid warehouse SEO index, HTTP '.$response->status().'.');
-                }
-
-                Cache::put('sitemap:parts-index:stale:v8', $payload, now()->addDays(7));
-
-                return $payload;
-            });
-        } catch (ConnectionException|RuntimeException $exception) {
-            report($exception);
-
-            foreach (['v8', 'v7', 'v6', 'v5'] as $version) {
-                $backup = Cache::get('sitemap:parts-index:stale:'.$version);
-                if ($this->validPartsIndex($backup)) {
-                    return $backup;
-                }
-            }
-
-            // Never cache a one-URL sitemap during an upstream outage.
-            abort(503, 'Sitemap temporarily unavailable', ['Retry-After' => '300', 'Cache-Control' => 'no-store']);
-        }
-    }
-
-    private function validPartsIndex(mixed $payload): bool
-    {
-        if (!is_array($payload['products'] ?? null) || !$payload['products']) {
-            return false;
-        }
-        foreach (['uk', 'ru'] as $language) {
-            foreach (['models', 'categories', 'sections'] as $key) {
-                if (!is_array($payload['locales'][$language][$key] ?? null) || !$payload['locales'][$language][$key]) {
-                    return false;
-                }
-            }
-        }
-        foreach ($payload['products'] as $product) {
-            if (empty($product['id']) || empty($product['url_slug'])) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     protected function sitemapItems(array $paths): array

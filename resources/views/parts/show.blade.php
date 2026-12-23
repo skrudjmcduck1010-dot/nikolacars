@@ -138,5 +138,5 @@
 
 @push('scripts')
 <script>window.productPageConfig = @json(['catalogUrl' => $catalogUrl]);</script>
-<script src="{{ asset('assets/js/parts-product.js') }}?v=20261012-mobile-heading" defer></script>
+<script src="{{ asset('assets/js/parts-product.js') }}?v=cart-storage-v1" defer></script>
 @endpush

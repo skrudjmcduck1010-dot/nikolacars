@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ContactHours;
 use App\Services\SkladStorefrontClient;
 use App\Services\StoLeadSubmission;
 use Illuminate\Http\Request;
@@ -61,20 +62,7 @@ class LeadController extends Controller
         $externalId = strtolower($data['request_id'] ?? (substr($legacy, 0, 8).'-'.substr($legacy, 8, 4)
             .'-4'.substr($legacy, 13, 3).'-a'.substr($legacy, 17, 3).'-'.substr($legacy, 20, 12)));
         $serviceTitle = $data['service_title'] ?? ($data['slide_service'] ?? null);
-        $kyivTime = now('Europe/Kyiv');
-        // Website contact hours: Monday-Friday, 10:00-18:00 Kyiv time.
-        // These fields only describe the success notice; delivery remains immediate.
-        $afterHours = $kyivTime->isWeekend() || $kyivTime->hour < 10 || $kyivTime->hour >= 18;
-        $nextWorkingAt = null;
-        if ($afterHours) {
-            $nextWorkingAt = $kyivTime->copy()->setTime(10, 0);
-            if ($kyivTime->hour >= 18) {
-                $nextWorkingAt->addDay();
-            }
-            while ($nextWorkingAt->isWeekend()) {
-                $nextWorkingAt->addDay();
-            }
-        }
+        $nextWorkingAt = ContactHours::nextOpening();
 
         $payload = [
             'external_id' => $externalId,
@@ -114,7 +102,7 @@ class LeadController extends Controller
         return response()->json($result + [
             'request_id' => $externalId,
             'business_unit' => $this->businessUnit($data['page'] ?? ''),
-            'after_hours' => $afterHours,
+            'after_hours' => $nextWorkingAt !== null,
             'next_working_at' => $nextWorkingAt?->toIso8601String(),
         ], $status);
     }

@@ -1,3 +1,20 @@
+// Shared by the catalog, product page, basket dialog and checkout.
+window.ncCartStorage = (() => {
+  const key = 'nikolacars-parts-cart-v1';
+  function read() {
+    try {
+      const items = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(items) ? items.filter(item => Number.isInteger(item?.id)) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+  function write(items) {
+    localStorage.setItem(key, JSON.stringify(items));
+  }
+  return { read, write };
+})();
+
 // Remove disallowed catalog photos from baskets saved before the storefront filter.
 (() => {
   const blocked = value => {
@@ -7,8 +24,7 @@
     return /(?:^|[/.])tesla\.com(?:[/:?#]|$)/.test(url) || url.includes('tesla-official/') || url.includes('competitor-catalog/tesla_official/');
   };
   try {
-    const key = 'nikolacars-parts-cart-v1', cart = JSON.parse(localStorage.getItem(key) || '[]');
-    if (!Array.isArray(cart)) return;
+    const cart = window.ncCartStorage.read();
     let changed = false;
     for (const item of cart) {
       if (!item || typeof item !== 'object') continue;
@@ -16,15 +32,14 @@
       if (blocked(item.image_url)) { item.image_url = item.images?.[0] || null; item.thumbnail_url = item.image_url; changed = true; }
       if (blocked(item.thumbnail_url)) { item.thumbnail_url = item.image_url || null; changed = true; }
     }
-    if (changed) localStorage.setItem(key, JSON.stringify(cart));
+    if (changed) window.ncCartStorage.write(cart);
   } catch (_) {}
 })();
 document.addEventListener('DOMContentLoaded', () => {
   const modal = document.querySelector('[data-basket-modal]');
   if (!modal) return;
-  const key = 'nikolacars-parts-cart-v1';
   const ru = modal.dataset.locale === 'ru';
-  const read = () => { try { const data = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(data) ? data.filter(item => item && Number.isInteger(item.id)) : []; } catch (_) { return []; } };
+  const { read } = window.ncCartStorage;
   const money = amount => new Intl.NumberFormat(ru ? 'ru-UA' : 'uk-UA', { maximumFractionDigits: 0 }).format(amount) + ' грн';
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   let focusBefore;
@@ -49,7 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!item) return;
       if (button.hasAttribute('data-basket-remove')) cart = cart.filter(row => row.id !== id);
       else item.quantity = button.hasAttribute('data-basket-minus') ? Math.max(1, item.quantity - 1) : Math.min(item.quantity + 1, item.available || item.quantity + 1);
-      localStorage.setItem(key, JSON.stringify(cart));
+      window.ncCartStorage.write(cart);
       window.dispatchEvent(new Event('nc:cart-edited'));
       window.dispatchEvent(new Event('nc:cart-updated'));
       render();

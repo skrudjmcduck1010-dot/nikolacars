@@ -1,118 +1,14 @@
 <?php
 
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LeadController;
-use App\Http\Controllers\PartsController;
 use App\Http\Controllers\PartsCallbackController;
+use App\Http\Controllers\PartsController;
 use App\Http\Controllers\SiteController;
-use App\Services\SkladStorefrontClient;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
 
-$loadFeaturedParts = static function (SkladStorefrontClient $client, string $locale): array {
-    try {
-        return \App\Services\StorefrontPhotoFilter::clean(Cache::flexible(
-            'home:featured-parts:'.$locale.':v3',
-            [3600, 86400],
-            static function () use ($client, $locale): array {
-                $response = $client->catalog([
-                    'locale' => $locale,
-                    'sort' => 'newest',
-                    'page' => 1,
-                    'per_page' => 8,
-                ]);
-                $payload = $response->json();
-
-                if (! $response->successful() || ! is_array($payload)) {
-                    throw new RuntimeException('Warehouse storefront returned HTTP '.$response->status().'.');
-                }
-
-                $products = array_values(array_filter(
-                    $payload['products'] ?? [],
-                    static fn (mixed $product): bool => is_array($product)
-                        && ! empty($product['id'])
-                        && ! empty($product['name']),
-                ));
-
-                return array_map(static function (array $product): array {
-                    $source = trim((string) ($product['part_number'] ?? ''))
-                        ?: trim((string) ($product['sku'] ?? ''));
-                    $slug = Str::slug($source);
-                    $product['url_slug'] = ($slug !== '' ? $slug : 'part').'-'.(int) $product['id'];
-
-                    return $product;
-                }, $products);
-            },
-        ));
-    } catch (ConnectionException|RuntimeException $exception) {
-        report($exception);
-
-        return [];
-    }
-};
-
-/*
-|--------------------------------------------------------------------------
-| HOME — UA (default)
-|--------------------------------------------------------------------------
-*/
-Route::get('/', function (SkladStorefrontClient $client) use ($loadFeaturedParts) {
-    $locale = 'uk';
-    $pathNoLocale = '/';
-    $featuredParts = $loadFeaturedParts($client, $locale);
-
-    $services = [
-        [
-            'slug' => 'services/tesla-service',
-            'title' => 'Сервіс Tesla',
-            'desc' => 'Діагностика, ремонт та технічне обслуговування',
-        ],
-        [
-            'slug' => 'services/vidnovlennya-sertyfikativ-tesla',
-            'title' => 'Відновлення сертифікатів',
-            'desc' => 'Перевірка статусу та варіантів відновлення',
-        ],
-        [
-            'slug' => 'services/prigon-tesla-usa',
-            'title' => 'Пригін із США',
-            'desc' => 'Підбір, доставка, розмитнення',
-        ],
-    ];
-
-    return view('home', compact('locale', 'pathNoLocale', 'services', 'featuredParts'));
-});
-
-/*
-|--------------------------------------------------------------------------
-| HOME — RU
-|--------------------------------------------------------------------------
-*/
-Route::get('/ru/', function (SkladStorefrontClient $client) use ($loadFeaturedParts) {
-    $locale = 'ru';
-    $pathNoLocale = '/';
-    $featuredParts = $loadFeaturedParts($client, $locale);
-
-    $services = [
-        [
-            'slug' => 'services/tesla-service',
-            'title' => 'Сервис Tesla',
-            'desc' => 'Диагностика, ремонт и техническое обслуживание',
-        ],
-        [
-            'slug' => 'services/vidnovlennya-sertyfikativ-tesla',
-            'title' => 'Восстановление сертификатов',
-            'desc' => 'Проверка статуса и вариантов восстановления',
-        ],
-        [
-            'slug' => 'services/prigon-tesla-usa',
-            'title' => 'Пригон из США',
-            'desc' => 'Подбор, доставка, растаможка',
-        ],
-    ];
-
-    return view('home', compact('locale', 'pathNoLocale', 'services', 'featuredParts'));
-});
+Route::get('/', HomeController::class);
+Route::get('/ru/', HomeController::class);
 
 Route::post('/lead/callback', [LeadController::class, 'callback'])->middleware('throttle:10,1')->name('lead.callback');
 Route::post('/parts/api/callback', PartsCallbackController::class)->middleware('throttle:10,1')->name('parts.callback');
@@ -123,33 +19,22 @@ Route::get('/sitemaps/parts-{locale}.xml', [SiteController::class, 'sitemapParts
     ->name('sitemap.parts');
 Route::get('/robots.txt', [SiteController::class, 'robots'])->name('robots');
 
-Route::prefix('parts')->group(function (): void {
-    Route::get('checkout/', [PartsController::class, 'checkout'])->defaults('locale', 'uk')->name('parts.checkout');
-    Route::get('/', [PartsController::class, 'index'])->defaults('locale', 'uk')->name('parts.index');
-    Route::get('api/catalog/', [PartsController::class, 'catalog'])->defaults('locale', 'uk')->name('parts.catalog');
-    Route::get('api/nova-poshta/cities/', [PartsController::class, 'cities'])->name('parts.cities');
-    Route::get('api/nova-poshta/warehouses/', [PartsController::class, 'warehouses'])->name('parts.warehouses');
-    Route::post('api/orders', [PartsController::class, 'storeOrder'])->defaults('locale', 'uk')->name('parts.orders');
-    Route::get('subcategory/{categoryPathSlug}/', [PartsController::class, 'index'])->where('categoryPathSlug', '[a-z0-9-]+')->defaults('locale', 'uk')->name('parts.subcategory');
-    Route::get('{modelSlug}/subcategory/{categoryPathSlug}/', [PartsController::class, 'index'])->where(['modelSlug' => '[a-z0-9-]+', 'categoryPathSlug' => '[a-z0-9-]+'])->defaults('locale', 'uk')->name('parts.model-subcategory');
-    Route::get('{productSlug}/', [PartsController::class, 'show'])->where('productSlug', '(?:[0-9]+|[a-z0-9-]+-[0-9]{5,})')->defaults('locale', 'uk')->name('parts.show');
-    Route::get('category/{categoryPath}/', [PartsController::class, 'index'])->where('categoryPath', '[a-z0-9-]+(?:/[a-z0-9-]+)*')->defaults('locale', 'uk')->name('parts.legacy-category');
-    Route::get('{catalogPath}/', [PartsController::class, 'index'])->where('catalogPath', '[a-z0-9-]+(?:/[a-z0-9-]+)*')->defaults('locale', 'uk')->name('parts.section');
-});
+foreach (['uk' => ['parts', 'parts.'], 'ru' => ['ru/parts', 'parts.ru.']] as $locale => [$prefix, $names]) {
+    Route::prefix($prefix)->name($names)->group(function () use ($locale): void {
+        Route::get('checkout/', [PartsController::class, 'checkout'])->defaults('locale', $locale)->name('checkout');
+        Route::get('/', [PartsController::class, 'index'])->defaults('locale', $locale)->name('index');
+        Route::get('api/catalog/', [PartsController::class, 'catalog'])->defaults('locale', $locale)->name('catalog');
+        Route::get('api/nova-poshta/cities/', [PartsController::class, 'cities'])->name('cities');
+        Route::get('api/nova-poshta/warehouses/', [PartsController::class, 'warehouses'])->name('warehouses');
+        Route::post('api/orders', [PartsController::class, 'storeOrder'])->defaults('locale', $locale)->name('orders');
+        Route::get('subcategory/{categoryPathSlug}/', [PartsController::class, 'index'])->where('categoryPathSlug', '[a-z0-9-]+')->defaults('locale', $locale)->name('subcategory');
+        Route::get('{modelSlug}/subcategory/{categoryPathSlug}/', [PartsController::class, 'index'])->where(['modelSlug' => '[a-z0-9-]+', 'categoryPathSlug' => '[a-z0-9-]+'])->defaults('locale', $locale)->name('model-subcategory');
+        Route::get('{productSlug}/', [PartsController::class, 'show'])->where('productSlug', '(?:[0-9]+|[a-z0-9-]+-[0-9]{5,})')->defaults('locale', $locale)->name('show');
+        Route::get('category/{categoryPath}/', [PartsController::class, 'index'])->where('categoryPath', '[a-z0-9-]+(?:/[a-z0-9-]+)*')->defaults('locale', $locale)->name('legacy-category');
+        Route::get('{catalogPath}/', [PartsController::class, 'index'])->where('catalogPath', '[a-z0-9-]+(?:/[a-z0-9-]+)*')->defaults('locale', $locale)->name('section');
+    });
+}
 
-Route::prefix('ru/parts')->group(function (): void {
-    Route::get('checkout/', [PartsController::class, 'checkout'])->defaults('locale', 'ru')->name('parts.ru.checkout');
-    Route::get('/', [PartsController::class, 'index'])->defaults('locale', 'ru')->name('parts.ru.index');
-    Route::get('api/catalog/', [PartsController::class, 'catalog'])->defaults('locale', 'ru')->name('parts.ru.catalog');
-    Route::get('api/nova-poshta/cities/', [PartsController::class, 'cities'])->name('parts.ru.cities');
-    Route::get('api/nova-poshta/warehouses/', [PartsController::class, 'warehouses'])->name('parts.ru.warehouses');
-    Route::post('api/orders', [PartsController::class, 'storeOrder'])->defaults('locale', 'ru')->name('parts.ru.orders');
-    Route::get('subcategory/{categoryPathSlug}/', [PartsController::class, 'index'])->where('categoryPathSlug', '[a-z0-9-]+')->defaults('locale', 'ru')->name('parts.ru.subcategory');
-    Route::get('{modelSlug}/subcategory/{categoryPathSlug}/', [PartsController::class, 'index'])->where(['modelSlug' => '[a-z0-9-]+', 'categoryPathSlug' => '[a-z0-9-]+'])->defaults('locale', 'ru')->name('parts.ru.model-subcategory');
-    Route::get('{productSlug}/', [PartsController::class, 'show'])->where('productSlug', '(?:[0-9]+|[a-z0-9-]+-[0-9]{5,})')->defaults('locale', 'ru')->name('parts.ru.show');
-    Route::get('category/{categoryPath}/', [PartsController::class, 'index'])->where('categoryPath', '[a-z0-9-]+(?:/[a-z0-9-]+)*')->defaults('locale', 'ru')->name('parts.ru.legacy-category');
-    Route::get('{catalogPath}/', [PartsController::class, 'index'])->where('catalogPath', '[a-z0-9-]+(?:/[a-z0-9-]+)*')->defaults('locale', 'ru')->name('parts.ru.section');
-});
 $legacyRedirects = [
     '/privacy_policy/' => '/privacy-policy/',
     '/ru/ru/privacy-policy/' => '/ru/privacy-policy/',

@@ -40,5 +40,6 @@
 @endsection
 @push('scripts')
 <script>window.checkoutI18n = @json(['orderError' => $isRu ? 'Не удалось оформить заказ.' : 'Не вдалося оформити замовлення.', 'required' => $isRu ? 'Заполните обязательные поля.' : 'Заповніть обов’язкові поля.', 'success' => $isRu ? 'Номер вашего заказа: :number. Мы свяжемся с вами для подтверждения.' : 'Номер вашого замовлення: :number. Ми зв’яжемося з вами для підтвердження.']);</script>
-<script src="{{ asset('assets/js/checkout.js') }}?v=20261123-lead-id" defer></script>
+<script src="{{ asset('assets/js/parts-order.js') }}?v=1" defer></script>
+<script src="{{ asset('assets/js/checkout.js') }}?v=order-form-v1" defer></script>
 @endpush

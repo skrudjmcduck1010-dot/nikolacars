@@ -61,21 +61,20 @@ final class ProductCatalogFacts
         }
 
         // Warehouse node 36771. Only its public label changes; breadcrumb and filter slugs stay intact.
-        $original = 'Електропроводка дверей и крышки багажника';
-        $translated = 'Электропроводка дверей и крышки багажника';
-        if (($row['label'] ?? null) === $original) {
-            $row['label'] = $translated;
+        $translate = static fn ($label) => $label === 'Електропроводка дверей и крышки багажника'
+            ? 'Электропроводка дверей и крышки багажника'
+            : $label;
+        if (isset($row['label'])) {
+            $row['label'] = $translate($row['label']);
         }
         if (isset($row['category_path'])) {
             $labels = explode(' / ', $row['category_path']);
-            $row['category_path'] = implode(' / ', array_map(
-                static fn (string $label): string => $label === $original ? $translated : $label, $labels
-            ));
+            $row['category_path'] = implode(' / ', array_map($translate, $labels));
         }
         if (isset($row['category_breadcrumbs'])) {
             foreach ($row['category_breadcrumbs'] as $index => $breadcrumb) {
-                if (($breadcrumb['label'] ?? null) === $original) {
-                    $row['category_breadcrumbs'][$index]['label'] = $translated;
+                if (isset($breadcrumb['label'])) {
+                    $row['category_breadcrumbs'][$index]['label'] = $translate($breadcrumb['label']);
                 }
             }
         }

@@ -21,7 +21,6 @@ document.addEventListener('DOMContentLoaded', () => {
     updateSpecifications();
     mobileLayout.addEventListener('change', updateSpecifications);
   }
-  const cartKey = 'nikolacars-parts-cart-v1';
   const addButton = document.querySelector('[data-product-add]');
   const addButtonLabel = addButton?.textContent.trim() || '';
   const recommendationProducts = [
@@ -32,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
   delete cartProduct.similar_products;
   delete cartProduct.subcategory_products;
   const hasPrice = item => Number(item?.price_uah) > 0;
-  const readCart = () => JSON.parse(localStorage.getItem(cartKey) || '[]').filter(item => item && Number.isInteger(item.id) && hasPrice(item));
+  const readCart = () => window.ncCartStorage.read().filter(hasPrice);
   const renderCount = cart => {
     const count = cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
     document.querySelectorAll('[data-cart-count]').forEach(element => { element.textContent = count; });
@@ -67,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (hasPrice(product) && !cart.some(item => item.id === product.id)) {
       cart.push({ ...cartProduct, available: product.quantity, quantity: 1 });
       window.ncAnalytics?.addToCart(product);
-      localStorage.setItem(cartKey, JSON.stringify(cart));
+      window.ncCartStorage.write(cart);
     }
     renderCount(cart);
     renderAddButton(cart);
@@ -79,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (recommendation && hasPrice(recommendation) && !cart.some(item => item.id === recommendation.id)) {
       cart.push({ ...recommendation, available: recommendation.quantity, quantity: 1 });
       window.ncAnalytics?.addToCart(recommendation);
-      localStorage.setItem(cartKey, JSON.stringify(cart));
+      window.ncCartStorage.write(cart);
     }
     renderCount(cart);
     renderAddButton(cart);
