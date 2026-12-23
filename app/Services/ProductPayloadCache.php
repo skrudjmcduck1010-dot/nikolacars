@@ -32,6 +32,7 @@ final class ProductPayloadCache
             try {
                 $response = $fetch();
                 $status = $response->status();
+                StorefrontFill::observeStatus($status);
                 $data = $response->json();
                 if (! in_array($status, $notFoundStatuses, true) && ($status < 200 || $status >= 300 || ! is_array($data))) {
                     throw new RuntimeException('Warehouse storefront returned HTTP '.$status.'.');
@@ -45,7 +46,7 @@ final class ProductPayloadCache
             Cache::putMany([
                 $cacheKey => $payload,
                 $createdKey => now()->getTimestamp(),
-            ], self::STOREFRONT_CACHE_STALE_SECONDS);
+            ], in_array($status, $notFoundStatuses, true) ? 900 : self::STOREFRONT_CACHE_STALE_SECONDS);
 
             return $payload;
         };
@@ -53,11 +54,11 @@ final class ProductPayloadCache
         $result = StorefrontFill::read($cacheKey, 35, static fn () => Cache::get($cacheKey), $fill, 'Product');
 
         $needsRefresh = static fn (): bool => (int) Cache::get($createdKey, 0) + self::STOREFRONT_CACHE_FRESH_SECONDS <= now()->getTimestamp()
-            && ! Cache::has($cacheKey.':backoff');
+            && ! Cache::has($cacheKey.':backoff') && ! StorefrontFill::refreshPaused();
         if ($needsRefresh()) {
             // Refresh after 404 responses too, so restored inventory can return.
             \Illuminate\Support\defer(static function () use ($cacheKey, $needsRefresh, $fill) {
-                StorefrontFill::attempt($cacheKey, 35, static function () use ($needsRefresh, $fill) {
+                StorefrontFill::refresh($cacheKey, 35, static function () use ($needsRefresh, $fill) {
                     if ($needsRefresh()) {
                         $fill();
                     }

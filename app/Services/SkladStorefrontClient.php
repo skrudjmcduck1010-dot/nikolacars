@@ -11,8 +11,6 @@ use RuntimeException;
 
 class SkladStorefrontClient
 {
-    private const CATEGORY_INDEX = 'storefront:category-path-aliases:v2';
-
     // Reuse the taxonomy consulted for the missing path. Never fetch a second index.
     public function indexedParent(string $locale, string $model, string $path): ?string
     {
@@ -22,7 +20,7 @@ class SkladStorefrontClient
         }
         array_pop($segments);
         $parent = implode('/', $segments);
-        $index = Cache::get(self::CATEGORY_INDEX, []);
+        $index = Cache::get(SitemapPartsIndex::CATEGORY_INDEX, []);
         $paths = $index[$locale] ?? [];
         $key = 'category_path_slug';
         if (count($segments) === 1) {
@@ -40,7 +38,9 @@ class SkladStorefrontClient
 
     public function catalog(array $query): Response
     {
-        $response = $this->read('catalog', $query);
+        // All three possible GETs must fit inside a single cold-fill wait.
+        $deadline = hrtime(true) + 20000000000;
+        $response = $this->read('catalog', $query, $deadline);
         $path = trim((string) ($query['category_path_slug'] ?? ''));
         if ($path === '' || ! in_array($response->status(), [404, 422], true)) {
             return $response;
@@ -54,20 +54,7 @@ class SkladStorefrontClient
 
         // Resolve old shortened paths from the actual taxonomy, never by guessing
         // or changing warehouse categories. A valid exact path always wins.
-        $paths = Cache::remember(self::CATEGORY_INDEX, now()->addMinutes(5), function (): array {
-            $index = $this->seoIndex();
-            if (! $index->successful() || ! is_array($index->json('locales'))) {
-                throw new RuntimeException('Warehouse category index is unavailable.');
-            }
-
-            $paths = [];
-            foreach (['uk', 'ru'] as $locale) {
-                $paths[$locale] = $index->json('locales.'.$locale.'.category_path_sections', []);
-                $paths['sections'][$locale] = $index->json('locales.'.$locale.'.sections', []);
-            }
-
-            return $paths;
-        });
+        $paths = SitemapPartsIndex::aliases($this, $deadline);
 
         $matches = [];
         foreach ($paths[$query['locale'] ?? 'uk'] ?? [] as $row) {
@@ -86,7 +73,7 @@ class SkladStorefrontClient
 
         $query['category_path_slug'] = array_key_first($matches);
 
-        return $this->read('catalog', $query);
+        return $this->read('catalog', $query, $deadline);
     }
 
     public function cities(array $query): Response
@@ -99,9 +86,9 @@ class SkladStorefrontClient
         return $this->read('products/'.$productId, ['locale' => $locale]);
     }
 
-    public function seoIndex(): Response
+    public function seoIndex(?int $deadline = null): Response
     {
-        return $this->read('seo-index');
+        return $this->read('seo-index', [], $deadline);
     }
 
     public function warehouses(array $query): Response
@@ -140,35 +127,71 @@ class SkladStorefrontClient
             ->timeout((int) config('services.sklad_storefront.timeout', 20));
     }
 
-    private function read(string $path, array $query = []): Response
+    private function read(string $path, array $query = [], ?int $deadline = null): Response
     {
         $started = hrtime(true);
         $status = null;
         $transportError = null;
+        $stats = [];
         try {
-            $response = $this->request()->get($this->url($path), $query);
+            $request = $this->request();
+            if ($deadline !== null) {
+                $remaining = ($deadline - hrtime(true)) / 1e9;
+                if ($remaining < 0.05) {
+                    throw new RuntimeException('Warehouse catalog read budget exhausted.');
+                }
+                $request->timeout(min($remaining, max(1, (int) config('services.sklad_storefront.timeout', 20))))
+                    ->connectTimeout(min($remaining, 5));
+            }
+            $response = $request->get($this->url($path), $query);
             $status = $response->status();
 
             return $response;
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             $cause = $e->getPrevious();
             if ($cause instanceof \GuzzleHttp\Exception\ConnectException) {
-                $transportError = $cause->getHandlerContext()['errno'] ?? null;
+                $stats = $cause->getHandlerContext();
+                $transportError = $stats['errno'] ?? null;
             }
             throw $e;
         } finally {
             $duration = round((hrtime(true) - $started) / 1_000_000);
             if ($duration >= 2000 || $status === null || $status >= 500) {
-                Log::warning('Warehouse read slow or failed.', [
-                    'endpoint' => preg_replace('~/[0-9]+~', '/{id}', $path),
-                    'status' => $status,
-                    'transport_errno' => $transportError,
-                    'page' => is_numeric($query['page'] ?? null) ? (int) $query['page'] : null,
-                    'per_page' => is_numeric($query['per_page'] ?? null) ? (int) $query['per_page'] : null,
-                    'duration_ms' => $duration,
-                ]);
+                try {
+                    if (isset($response)) {
+                        $stats = $response->handlerStats();
+                    }
+                    Log::warning('Warehouse read slow or failed.', [
+                        'endpoint' => preg_replace('~/[0-9]+~', '/{id}', $path),
+                        'status' => $status,
+                        'transport_errno' => $transportError,
+                        'page' => is_numeric($query['page'] ?? null) ? (int) $query['page'] : null,
+                        'per_page' => is_numeric($query['per_page'] ?? null) ? (int) $query['per_page'] : null,
+                        'duration_ms' => $duration,
+                    ] + self::readTimings($stats, (string) ($response ?? null)?->header('Server-Timing')));
+                } catch (\Throwable) {
+                    // Logging must not turn a successful read into a failed request.
+                }
             }
         }
+    }
+
+    private static function readTimings(array $stats, string $header): array
+    {
+        // cURL reports cumulative milestones from the start, not phase durations.
+        $timings = [];
+        foreach (['namelookup_time' => 'dns', 'connect_time' => 'connect',
+            'appconnect_time' => 'tls', 'pretransfer_time' => 'ready',
+            'starttransfer_time' => 'first_byte', 'total_time' => 'transfer'] as $key => $name) {
+            if (is_numeric($stats[$key] ?? null) && $stats[$key] >= 0) {
+                $timings[$name.'_ms'] = round(1000 * $stats[$key], 1);
+            }
+        }
+        if (preg_match('/(?:^|,)\s*storefront;dur=(\d{1,8}(?:\.\d{1,6})?)\s*(?:,|$)/i', $header, $match)) {
+            $timings['warehouse_php_ms'] = (float) $match[1];
+        }
+
+        return $timings;
     }
 
     protected function url(string $path): string

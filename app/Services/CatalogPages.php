@@ -36,12 +36,14 @@ final class CatalogPages
         $key = $family.':'.hash('sha256', serialize($query['page']));
         $versionKey = $family.':order';
         $fetch = static function () use ($client, $query, $versionKey, $json): array {
+            $observedVersion = Cache::get($versionKey);
             $response = $client->catalog($query);
+            StorefrontFill::observeStatus($response->status());
             $data = $response->json();
             if (in_array($response->status(), [404, 410, 422], true)) {
                 // A cached miss can outlive the category index used to resolve it.
                 return [
-                    'missing_status' => $response->status(), 'error' => $data,
+                    'missing_status' => $response->status(), 'error' => $data, 'missing_version' => $observedVersion,
                     'parent' => $client->indexedParent(
                         $query['locale'] ?? 'uk', $query['model_slug'] ?? '', $query['category_path_slug'] ?? ''
                     ),
@@ -67,7 +69,12 @@ final class CatalogPages
             $entry = Cache::get($key);
             $cached = $entry['data'] ?? null;
             $version = $cached['pagination']['order_version'] ?? null;
-            return isset($cached['missing_status']) || ($cached !== null && Cache::get($versionKey, $version) === $version)
+            if (isset($cached['missing_status'])) {
+                return array_key_exists('missing_version', $cached) && ($entry['fresh_until'] ?? 0) > now()->timestamp
+                    && Cache::get($versionKey) === $cached['missing_version']
+                    ? $entry : null;
+            }
+            return $cached !== null && Cache::get($versionKey, $version) === $version
                 ? $entry : null;
         };
         [$fresh, $ttl] = $grouped && ($query['q'] ?? '') === '' ? [300, 86400] : [60, 300];
@@ -84,17 +91,19 @@ final class CatalogPages
                 Cache::put($key.':backoff', true, 30);
                 throw $e;
             }
-            $entry = ['data' => $data, 'fresh_until' => now()->getTimestamp() + $fresh];
-            Cache::put($key, $entry, $ttl === 86400 && !isset($data['missing_status']) ? self::BROWSE_TTL : $ttl);
+            $missing = isset($data['missing_status']);
+            $entry = ['data' => $data, 'fresh_until' => now()->getTimestamp() + ($missing ? 60 : $fresh)];
+            $retention = $ttl === 86400 ? self::BROWSE_TTL : $ttl;
+            Cache::put($key, $entry, $missing ? 60 : $retention);
             return $entry;
         };
         $entry = StorefrontFill::read($key, self::FILL_LOCK, $current, $fill, 'Catalog');
-        if ($entry['fresh_until'] <= now()->getTimestamp() && !Cache::has($key.':backoff')) {
+        if ($entry['fresh_until'] <= now()->getTimestamp() && !Cache::has($key.':backoff') && !StorefrontFill::refreshPaused()) {
             // Serve stale immediately. Only the first worker still seeing stale data refreshes it.
             \Illuminate\Support\defer(static function () use ($key, $current, $fill) {
-                StorefrontFill::attempt($key, self::FILL_LOCK, static function () use ($current, $fill) {
+                StorefrontFill::refresh($key, self::FILL_LOCK, static function () use ($current, $fill) {
                     $latest = $current();
-                    if ($latest !== null && $latest['fresh_until'] <= now()->getTimestamp()) {
+                    if ($latest !== null && $latest['fresh_until'] <= now()->getTimestamp() && !StorefrontFill::refreshPaused()) {
                         $fill();
                     }
                 });

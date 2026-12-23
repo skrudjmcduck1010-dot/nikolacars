@@ -9,13 +9,47 @@ use RuntimeException;
 
 final class StorefrontFill
 {
-    public static function read(string $key, int $lease, callable $current, callable $fill, string $name): array
+    private const REFRESH_PAUSE = 'storefront:refresh-pause:v1';
+
+    // A single maintenance response is enough to postpone optional refreshes.
+    // Cold reads, validation, checkout and the original expiry remain independent.
+    public static function observeStatus(int $status): void
+    {
+        if ($status === 503) {
+            Cache::put(self::REFRESH_PAUSE, true, 15);
+        }
+    }
+
+    public static function refreshPaused(): bool
+    {
+        return Cache::has(self::REFRESH_PAUSE);
+    }
+
+    // Optional stale reads share two slots across all cards and catalog pages.
+    // Returning true distinguishes an acquired slot from a void callback.
+    public static function refresh(string $key, int $lease, callable $work): void
+    {
+        self::attempt($key, $lease, static function () use ($lease, $work): void {
+            for ($slot = 0; $slot < 2; ++$slot) {
+                if (self::attempt('storefront:refresh-slot:'.$slot, $lease, static function () use ($work): bool {
+                    $work();
+
+                    return true;
+                })) {
+                    return;
+                }
+            }
+        });
+    }
+
+    public static function read(string $key, int $lease, callable $current, callable $fill, string $name, ?int $deadline = null): array
     {
         if (($entry = $current()) !== null) {
             return $entry;
         }
 
         $start = hrtime(true);
+        $until = min($deadline ?? PHP_INT_MAX, $start + 22000000000);
         $delay = 50000;
         do {
             // Owners publish the value or backoff before unlocking. Both fill
@@ -25,9 +59,13 @@ final class StorefrontFill
                 return $entry;
             }
 
-            usleep($delay + random_int(0, 35000));
+            $remaining = intdiv($until - hrtime(true), 1000);
+            if ($remaining <= 0) {
+                break;
+            }
+            usleep(min($remaining, $delay + random_int(0, 35000)));
             $delay = min(500000, $delay * 2);
-        } while (hrtime(true) - $start < 22000000000);
+        } while (hrtime(true) < $until);
 
         if (($entry = $current()) !== null) {
             return $entry;

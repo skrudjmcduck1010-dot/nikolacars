@@ -8,20 +8,71 @@ use RuntimeException;
 
 final class SitemapPartsIndex
 {
+    public const CATEGORY_INDEX = 'storefront:category-path-aliases:v2';
+
+    private const INDEX = 'sitemap:parts-index:v8';
+
+    public static function aliases(SkladStorefrontClient $storefront, int $deadline): array
+    {
+        return self::load($storefront, true, $deadline);
+    }
+
+    private static function load(SkladStorefrontClient $storefront, bool $aliases, ?int $deadline): array
+    {
+        // The two projections share one fetch lock, but retain different freshness
+        // windows. Never resolve a permanent redirect using the seven-day backup.
+        $key = $aliases ? self::CATEGORY_INDEX : self::INDEX;
+        return StorefrontFill::read(self::INDEX, 35, static fn () => Cache::get($key),
+            static function () use ($storefront, $aliases, $deadline): array {
+                if (Cache::has(self::INDEX.':backoff')) {
+                    throw new RuntimeException('SEO index temporarily unavailable.');
+                }
+                $shortBudget = $deadline !== null && $deadline < hrtime(true) + 1000000000;
+                try {
+                    $response = $deadline === null ? $storefront->seoIndex() : $storefront->seoIndex($deadline);
+                } catch (ConnectionException $exception) {
+                    // A nearly exhausted alias budget must not block independent sitemap requests.
+                    if (!$shortBudget) {
+                        Cache::put(self::INDEX.':backoff', true, 15);
+                    }
+                    throw $exception;
+                }
+                $payload = $response->json();
+                if (!$response->successful() || !is_array($payload['locales'] ?? null)) {
+                    Cache::put(self::INDEX.':backoff', true, 15);
+                    throw new RuntimeException('Invalid warehouse SEO index, HTTP '.$response->status().'.');
+                }
+                $paths = [];
+                foreach (['uk', 'ru'] as $locale) {
+                    $paths[$locale] = $payload['locales'][$locale]['category_path_sections'] ?? [];
+                    $paths['sections'][$locale] = $payload['locales'][$locale]['sections'] ?? [];
+                }
+                $valid = self::valid($payload);
+                if ($valid) {
+                    Cache::put('sitemap:parts-index:stale:v8', $payload, now()->addDays(7));
+                    Cache::put(self::INDEX, $payload, now()->addHour());
+                } elseif (!$aliases) {
+                    Cache::put(self::INDEX.':backoff', true, 15);
+                    throw new RuntimeException('Incomplete warehouse SEO index.');
+                }
+                $hasPaths = is_array($payload['locales']['uk']['category_path_sections'] ?? null)
+                    && is_array($payload['locales']['ru']['category_path_sections'] ?? null)
+                    && is_array($paths['sections']['uk']) && is_array($paths['sections']['ru']);
+                if ($hasPaths) {
+                    Cache::put(self::CATEGORY_INDEX, $paths, now()->addMinutes(5));
+                } elseif ($aliases) {
+                    Cache::put(self::INDEX.':backoff', true, 15);
+                    throw new RuntimeException('Incomplete warehouse category paths.');
+                }
+
+                return $aliases ? $paths : $payload;
+            }, 'SEO index', $deadline);
+    }
+
     public static function read(SkladStorefrontClient $storefront): array
     {
         try {
-            return Cache::remember('sitemap:parts-index:v8', now()->addHour(), function () use ($storefront): array {
-                $response = $storefront->seoIndex();
-                $payload = $response->json();
-                if (! $response->successful() || ! self::valid($payload)) {
-                    throw new RuntimeException('Invalid warehouse SEO index, HTTP '.$response->status().'.');
-                }
-
-                Cache::put('sitemap:parts-index:stale:v8', $payload, now()->addDays(7));
-
-                return $payload;
-            });
+            return self::load($storefront, false, null);
         } catch (ConnectionException|RuntimeException $exception) {
             report($exception);
 
