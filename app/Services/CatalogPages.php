@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Cache;
@@ -89,15 +88,11 @@ final class CatalogPages
             Cache::put($key, $entry, $ttl === 86400 && !isset($data['missing_status']) ? self::BROWSE_TTL : $ttl);
             return $entry;
         };
-        try {
-            $entry = $current() ?? Cache::lock($key.':cold', self::FILL_LOCK)->block(20, static fn () => $current() ?? $fill());
-        } catch (LockTimeoutException $e) {
-            $entry = $current() ?? throw new RuntimeException('Catalog cache fill timed out.', 0, $e);
-        }
+        $entry = StorefrontFill::read($key, self::FILL_LOCK, $current, $fill, 'Catalog');
         if ($entry['fresh_until'] <= now()->getTimestamp() && !Cache::has($key.':backoff')) {
             // Serve stale immediately. Only the first worker still seeing stale data refreshes it.
             \Illuminate\Support\defer(static function () use ($key, $current, $fill) {
-                Cache::lock($key.':cold', self::FILL_LOCK)->get(static function () use ($current, $fill) {
+                StorefrontFill::attempt($key, self::FILL_LOCK, static function () use ($current, $fill) {
                     $latest = $current();
                     if ($latest !== null && $latest['fresh_until'] <= now()->getTimestamp()) {
                         $fill();

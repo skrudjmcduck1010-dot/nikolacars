@@ -2,31 +2,61 @@ window.ncBindPartsOrder = ({ root, t, readCart, clearCart, onReset, requireItems
   const $ = (selector, context = document) => context.querySelector(selector);
   const $$ = (selector, context = document) => [...context.querySelectorAll(selector)];
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  let cityTimer, warehouseTimer;
+  const city = { list: $('[data-city-suggestions]') };
+  const warehouse = { list: $('[data-warehouse-suggestions]') };
 
-  async function suggestions(url, params, container, select) {
-    const response = await fetch(`${url}?${new URLSearchParams(params)}`, { headers: { Accept: 'application/json' } });
+  function cancel(field) {
+    clearTimeout(field.timer);
+    field.controller?.abort();
+    field.list.replaceChildren();
+  }
+
+  async function suggestions(url, params, container, select, signal) {
+    const response = await fetch(`${url}?${new URLSearchParams(params)}`, { signal, headers: { Accept: 'application/json' } });
     const data = await response.json();
+    if (signal.aborted) return;
     if (!response.ok) throw new Error(data.message || 'Directory error');
     container.innerHTML = data.map(item => `<button type="button" data-ref="${escapeHtml(item.ref)}" data-description="${escapeHtml(item.description)}">${escapeHtml(item.description)}</button>`).join('');
-    $$('button', container).forEach(button => button.addEventListener('click', () => { select(button.dataset.ref, button.dataset.description); container.innerHTML = ''; }));
+    $$('button', container).forEach(button => button.addEventListener('click', () => {
+      if (signal.aborted || !container.contains(button)) return;
+      select(button.dataset.ref, button.dataset.description);
+      container.replaceChildren();
+    }));
+  }
+
+  function lookup(field, url, params, select) {
+    field.controller = new AbortController();
+    const { signal } = field.controller;
+    field.timer = setTimeout(() => suggestions(url, params, field.list, select, signal).catch(() => {}), 300);
   }
 
   const cityInput = $('input[name="nova_poshta_city"]');
   const warehouseInput = $('input[name="nova_poshta_warehouse"]');
+  function resetLocation() {
+    cancel(city);
+    cancel(warehouse);
+    cityInput.form.nova_poshta_city_ref.value = '';
+    warehouseInput.value = '';
+    warehouseInput.form.nova_poshta_warehouse_ref.value = '';
+    warehouseInput.disabled = true;
+  }
+  cityInput.form.addEventListener('reset', resetLocation);
   cityInput.addEventListener('input', () => {
-    cityInput.form.nova_poshta_city_ref.value = ''; warehouseInput.value = ''; warehouseInput.form.nova_poshta_warehouse_ref.value = ''; warehouseInput.disabled = true;
-    clearTimeout(cityTimer); if (cityInput.value.trim().length < 2) return;
-    cityTimer = setTimeout(() => suggestions(root.dataset.citiesUrl, { query: cityInput.value.trim() }, $('[data-city-suggestions]'), (ref, description) => {
+    resetLocation();
+    const query = cityInput.value.trim();
+    if (query.length < 2) return;
+    lookup(city, root.dataset.citiesUrl, { query }, (ref, description) => {
       cityInput.value = description; cityInput.form.nova_poshta_city_ref.value = ref; warehouseInput.disabled = false; warehouseInput.focus();
-    }).catch(() => {}), 300);
+    });
   });
   warehouseInput.addEventListener('input', () => {
-    warehouseInput.form.nova_poshta_warehouse_ref.value = ''; clearTimeout(warehouseTimer);
+    cancel(warehouse);
+    warehouseInput.form.nova_poshta_warehouse_ref.value = '';
     const cityRef = warehouseInput.form.nova_poshta_city_ref.value; if (!cityRef || warehouseInput.value.trim().length < 1) return;
-    warehouseTimer = setTimeout(() => suggestions(root.dataset.warehousesUrl, { city_ref: cityRef, query: warehouseInput.value.trim() }, $('[data-warehouse-suggestions]'), (ref, description) => {
+    lookup(warehouse, root.dataset.warehousesUrl, { city_ref: cityRef, query: warehouseInput.value.trim() }, (ref, description) => {
+      if (warehouseInput.form.nova_poshta_city_ref.value !== cityRef) return;
       warehouseInput.value = description; warehouseInput.form.nova_poshta_warehouse_ref.value = ref;
-    }).catch(() => {}), 300);
+    });
   });
 
   $('[data-order-form]').addEventListener('submit', async event => {

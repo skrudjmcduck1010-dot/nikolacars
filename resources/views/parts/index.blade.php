@@ -269,6 +269,6 @@ window.initialPartsCatalog = @json($initialCatalog);
 window.partsPreferredCategoryPaths = @json(\App\Services\CatalogPath::preferredPaths());
 window.partsModelLanding = @json($catalogLanding ?? $modelLanding ?? null);
 </script>
-<script src="{{ asset('assets/js/parts-order.js') }}?v=1" defer></script>
+<script src="{{ asset('assets/js/parts-order.js') }}?v=2" defer></script>
 <script src="{{ asset('assets/js/parts.js') }}?v=order-form-v1" defer></script>
 @endpush

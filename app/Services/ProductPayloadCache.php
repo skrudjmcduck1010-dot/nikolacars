@@ -25,7 +25,6 @@ final class ProductPayloadCache
         // Preserve the two-key layout used by flexible and the expired-file pruner.
         // Only an actual payload can satisfy a read. An orphan timestamp is not a hit.
         $createdKey = 'illuminate:cache:flexible:created:'.$cacheKey;
-        $lockKey = $cacheKey.':cold';
         $fill = static function () use ($fetch, $notFoundStatuses, $cacheKey, $createdKey): array {
             if (Cache::has($cacheKey.':backoff')) {
                 throw new RuntimeException('Product temporarily unavailable.');
@@ -51,20 +50,14 @@ final class ProductPayloadCache
             return $payload;
         };
 
-        try {
-            $result = Cache::get($cacheKey) ?? Cache::lock($lockKey, 35)->block(
-                20, static fn () => Cache::get($cacheKey) ?? $fill()
-            );
-        } catch (\Illuminate\Contracts\Cache\LockTimeoutException $e) {
-            $result = Cache::get($cacheKey) ?? throw new RuntimeException('Product cache fill timed out.', 0, $e);
-        }
+        $result = StorefrontFill::read($cacheKey, 35, static fn () => Cache::get($cacheKey), $fill, 'Product');
 
         $needsRefresh = static fn (): bool => (int) Cache::get($createdKey, 0) + self::STOREFRONT_CACHE_FRESH_SECONDS <= now()->getTimestamp()
             && ! Cache::has($cacheKey.':backoff');
         if ($needsRefresh()) {
             // Refresh after 404 responses too, so restored inventory can return.
-            \Illuminate\Support\defer(static function () use ($lockKey, $needsRefresh, $fill) {
-                Cache::lock($lockKey, 35)->get(static function () use ($needsRefresh, $fill) {
+            \Illuminate\Support\defer(static function () use ($cacheKey, $needsRefresh, $fill) {
+                StorefrontFill::attempt($cacheKey, 35, static function () use ($needsRefresh, $fill) {
                     if ($needsRefresh()) {
                         $fill();
                     }
