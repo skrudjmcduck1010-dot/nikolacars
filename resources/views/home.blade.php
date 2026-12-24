@@ -5,21 +5,21 @@
 @endphp
 
 @push('head')
-  <link rel="preload" as="image" type="image/webp" href="{{ asset('images/hero/import-mobile.webp') }}" media="(max-width: 640px)" fetchpriority="high">
-  <link rel="preload" as="image" type="image/webp" href="{{ asset('images/hero/import.webp') }}" media="(min-width: 641px)" fetchpriority="high">
+  <link rel="preload" as="image" type="image/webp" href="{{ asset('images/hero/service.webp') }}" fetchpriority="high">
   <style>
+    .home-hero-links{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:24px}.home-hero-links a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:4px}.home-hero-links a:focus-visible{outline:2px solid #fff;outline-offset:4px}
     .featured-parts{padding:72px 0;background:#f3f3f3}.featured-parts-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:28px}.featured-parts-kicker{color:#999;font-size:16px;margin-bottom:8px}.featured-parts-title{margin:0;color:#111;font-size:42px;line-height:1.05;font-weight:900;text-transform:uppercase}.featured-parts-all{color:#d62828;font-weight:800;text-decoration:none}.featured-parts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.featured-part{display:flex;min-width:0;flex-direction:column;overflow:hidden;border-radius:14px;background:#fff;color:#111;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.07);transition:transform .2s ease,box-shadow .2s ease}.featured-part:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.12)}.featured-part-image{aspect-ratio:1.35;background:#e7e7e7;overflow:hidden}.featured-part-image img{display:block;width:100%;height:100%;object-fit:cover}.featured-part-body{display:flex;flex:1;flex-direction:column;padding:16px}.featured-part-model{color:#999;font-size:12px}.featured-part-name{margin:7px 0 14px;font-size:16px;line-height:1.3;font-weight:800}.featured-part-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto}.featured-part-code{color:#777;font-size:12px}.featured-part-price{white-space:nowrap;color:#d62828;font-size:18px;font-weight:900}@media(max-width:1000px){.featured-parts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.featured-parts{padding:50px 0}.featured-parts-head{align-items:flex-start;flex-direction:column}.featured-parts-title{font-size:30px}.featured-parts-grid{grid-template-columns:1fr 1fr;gap:10px}.featured-part-body{padding:12px}.featured-part-name{font-size:14px}.featured-part-meta{align-items:flex-start;flex-direction:column;gap:5px}.featured-part-price{font-size:16px}}
   </style>
 @endpush
 
 @section('title', $isRu
-  ? 'NikolaCars 🛠️ Сервис СТО Tesla и ремонт Tesla в Киеве'
-  : 'NikolaCars 🛠️ Сервіс СТО Тесла та ремонт авто Tesla в Києві'
+  ? 'СТО Tesla в Киеве — сервис и ремонт Tesla | NikolaCars'
+  : 'СТО Tesla у Києві — сервіс та ремонт Tesla | NikolaCars'
 )
 
 @section('description', $isRu
-  ? 'NikolaCars 🚘 Подбор и доставка автомобилей Tesla в Украину под ключ. Обслуживание на нашем СТО, прошивка авто, восстановление сертификатов. Ваши желания — наши решения.'
-  : 'NikolaCars 🚘 Підбір та доставка автомобілів Tesla в Україну під ключ. Обслуговування на нашому СТО, Прошивка авто, відновлення сертифікатів. Ваші бажання — Наші рішення.'
+  ? 'Сервис Tesla в Киеве: диагностика, ТО, ремонт батарей, электромоторов, подвески и электроники. СТО NikolaCars, ул. Коллекторная, 30. Запишитесь на ремонт Tesla.'
+  : 'Сервіс Tesla у Києві: діагностика, ТО, ремонт батарей, електромоторів, підвіски та електроніки. СТО NikolaCars, вул. Колекторна, 30. Запишіться на ремонт Tesla.'
 )
 
 @section('content')
@@ -42,7 +42,7 @@
             [
               'image' => 'images/hero/service.webp',
               'service' => 'service',
-              'title' => 'Профессиональное обслуживание Tesla',
+              'title' => 'Сервис Tesla в Киеве — диагностика и ремонт',
               'subtitle' => 'СТО Tesla в Киеве — диагностика, ТО и ремонт',
             ],
             [
@@ -67,7 +67,7 @@
             [
               'image' => 'images/hero/service.webp',
               'service' => 'service',
-              'title' => 'Професійне обслуговування Tesla',
+              'title' => 'Сервіс Tesla у Києві — діагностика та ремонт',
               'subtitle' => 'СТО Tesla у Києві — діагностика, техобслуговування та ремонт',
             ],
             [
@@ -83,6 +83,8 @@
               'subtitle' => 'Повернення Tesla App, оновлень та повного функціоналу авто',
             ],
           ];
+          // Service leads the home page; import retains its slide and dedicated URL.
+          $slides = [$slides[1], $slides[0], $slides[2], $slides[3]];
         @endphp
 
         @foreach($slides as $index => $slide)
@@ -97,7 +99,6 @@
 
             @if($index === 0)
               <picture class="hero-picture">
-                <source media="(max-width: 640px)" srcset="{{ asset('images/hero/import-mobile.webp') }}" type="image/webp">
                 <img class="hero-media"
                      src="{{ asset($slide['image']) }}"
                      fetchpriority="high"
@@ -129,6 +130,12 @@
                     <h2 class="hero-title">{{ $slide['title'] }}</h2>
                   @endif
                   <div class="hero-subtitle">{{ $slide['subtitle'] }}</div>
+                  @if($index === 0)
+                    <div class="home-hero-links">
+                      <a href="{{ $isRu ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}">{{ $isRu ? 'Услуги СТО Tesla' : 'Послуги СТО Tesla' }}</a>
+                      <a href="{{ $isRu ? '/ru/services/prigon-tesla-usa/' : '/services/prigon-tesla-usa/' }}">{{ $isRu ? 'Пригон Tesla из США' : 'Пригін Tesla із США' }}</a>
+                    </div>
+                  @endif
                 </div>
 
                 {{-- FORM (как на prigon-usa) --}}
@@ -182,7 +189,9 @@
                     <button class="call-submit" type="submit">{{ $isRu ? 'Перезвонить' : 'Передзвонити' }}</button>
                   </div>
 
-                  <div class="call-success">
+                  <div class="call-success"
+                       data-call-success
+                       data-default-message="{{ $isRu ? 'Спасибо! Мы перезвоним вам в течение нескольких минут' : 'Дякуємо, ми Вам передзвонимо через декілька хвилин' }}">
                     {{ $isRu ? 'Спасибо! Мы перезвоним вам в течение нескольких минут' : 'Дякуємо, ми Вам передзвонимо через декілька хвилин' }}
                   </div>
                 </form>
@@ -314,8 +323,8 @@
         <div class="service-title">{{ $isRu ? 'ВОССТАНОВЛЕНИЕ СЕРТИФИКАТОВ' : 'ВІДНОВЛЕННЯ СЕРТИФІКАТІВ' }}</div>
         <div class="service-text">
           {{ $isRu
-            ? 'Официальное восстановление сертификатов Tesla через сервис Tesla с гарантией стабильной работы.'
-            : 'Офіційне відновлення сертифікатів Tesla через сервіс Tesla з гарантією стабільної роботи.'
+            ? 'Восстановление сертификатов Tesla: проверка статуса и доступных вариантов восстановления.'
+            : 'Відновлення сертифікатів Tesla: перевірка статусу та доступних варіантів відновлення.'
           }}
         </div>
         <div class="service-more">{{ $isRu ? 'Читать далее' : 'Читати далі' }}</div>
@@ -375,8 +384,8 @@
           <div class="service-title">{{ mb_strtoupper($isRu ? $service['name_ru'] : $service['name_uk']) }}</div>
           <div class="service-text">
             {{ $isRu
-              ? 'Целевая услуга Tesla: «' . $service['name_ru'] . '» для Tesla Model 3, Model Y, Model X и Model S.'
-              : 'Цільова послуга Tesla: «' . $service['name_uk'] . '» для Tesla Model 3, Model Y, Model X та Model S.'
+              ? $service['summary_ru']
+              : $service['summary_uk']
             }}
           </div>
           <div class="service-more">{{ $isRu ? 'Читать далее' : 'Читати далі' }}</div>
@@ -561,6 +570,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ====== Bind each call form (one per slide) ======
   document.querySelectorAll('form.call-form[data-call-form="1"]').forEach(form => {
     const submitBtn = form.querySelector('.call-submit');
+    const successMessage = form.querySelector('[data-call-success]');
     const csrf = form.querySelector('input[name="_token"]')?.value || '';
 
     const phoneInput = form.querySelector('input[name="phone_digits"]');
@@ -609,14 +619,14 @@ document.addEventListener('DOMContentLoaded', () => {
       fd.set('utm', collectUtm());
 
       try {
-        const res = await fetch(form.action, {
+        const res = await (window.ncLeadRequest?.post ?? fetch)(form.action, {
           method: 'POST',
           headers: {
             'X-CSRF-TOKEN': csrf,
             'Accept': 'application/json'
           },
           body: fd
-        });
+        }, 'home_callback');
 
         const json = await res.json().catch(() => ({}));
 
@@ -626,6 +636,11 @@ document.addEventListener('DOMContentLoaded', () => {
           return;
         }
 
+        window.ncLeadRequest?.complete('home_callback', json);
+        window.ncAnalytics?.lead('home_callback', json);
+        if (successMessage) {
+          successMessage.textContent = window.ncLeadSuccessMessage(json, successMessage.dataset.defaultMessage);
+        }
         form.reset();
         form.classList.add('is-success');
       } catch (err) {

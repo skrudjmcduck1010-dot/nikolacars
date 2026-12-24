@@ -4,17 +4,17 @@
   $isRu = (($locale ?? 'uk') === 'ru');
 @endphp
 
-@section('title', $isRu
-  ? 'Восстановление сертификатов Tesla — NikolaCars'
-  : 'Відновлення сертифікатів Tesla — NikolaCars'
-)
-
-@section('description', $isRu
-  ? 'Официальное восстановление сертификатов Tesla: OTA-обновления, Tesla App, синхронизация с серверами. Установка в Киеве с гарантией.'
-  : 'Офіційне відновлення сертифікатів Tesla: OTA-оновлення, Tesla App, синхронізація з серверами. Встановлення в Києві з гарантією.'
-)
-
+@php
+  $landingPages = require app_path('Services/ServiceLandingCopy.php');
+  $landing = $landingPages['/' . trim(request()->path(), '/') . '/'];
+  unset($landingPages);
+@endphp
+@section('title', $landing['title'])
+@section('description', $landing['description'])
 @section('content')
+<style>.service-hero .service-hero-left{margin-top:0;text-align:left;min-width:0}.service-hero .service-hero-title{font-size:clamp(32px,3.3vw,58px);overflow-wrap:anywhere}.service-hero .service-hero-subtitle{font-size:clamp(17px,1.55vw,24px);line-height:1.42;max-width:540px}.ncjump{display:inline-block;color:white;border-bottom:1px solid #ffffff99;margin-top:22px;text-decoration:none;font-weight:600;padding-bottom:3px}.service-hero .call-submit{height:auto;min-height:48px;padding:12px;white-space:normal;line-height:1.3}.service-hero .call-form-desc{line-height:1.4}.service-article .service-article-text{color:#42474f;font-size:17px;line-height:1.7}.service-article-text h2,.service-article-text h3{color:#222;line-height:1.25;margin:32px 0 15px;font-weight:750}.service-article-text h2{font-size:28px}.service-article-text h3{font-size:23px}.service-article-text a{overflow-wrap:anywhere;color:#ad1726;text-decoration:underline;text-underline-offset:3px}.service-article-text ul{list-style:disc;padding-left:24px}.service-article-text li{margin-bottom:7px}.service-article-text .warn,.alt,.bmsList{padding:20px;background:#f4f5f7;border-radius:10px;margin:22px 0}.service-article-text .warn{border-left:4px solid #d92632}.service-article-text details{border-bottom:1px solid #d8dce0;padding:0}.service-article-text summary{cursor:pointer;list-style:none;padding:17px 32px 17px 0;position:relative;color:#202124;font-weight:650;line-height:1.4}.service-article-text summary:after{content:'+';position:absolute;right:4px;color:#c71e30;font-size:24px;top:11px}.service-article-text details[open]>summary:after{content:'−'}.service-article-text summary::-webkit-details-marker{display:none}.bmsList h2{margin-top:0}.bmsList details.danger summary{color:#ac192a}.ncend{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:30px 0 10px}.ncend a:first-child{background:#d82130;color:white;padding:13px 21px;border-radius:8px;font-weight:bold;text-decoration:none}.ncaddress{display:grid;align-content:center;background:#23262b;color:white;border-radius:18px;padding:30px;font-size:20px}.ncaddress b{font-size:32px}.ncfaq,#callForm{scroll-margin-top:100px}.reviews-track{transition:transform .35s}.service-box h3{overflow-wrap:anywhere}.service-box{height:auto!important}
+@media(max-width:900px){.service-hero .service-hero-slider,.service-hero .service-hero-slide,.service-hero .service-hero-inner{height:auto!important;min-height:0!important;position:relative!important}.service-hero .service-hero-content{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;padding:40px 16px 24px}.service-hero .service-hero-left{margin:0!important}.service-hero .service-hero-title{font-size:clamp(26px,7vw,38px)}.service-hero .call-form{margin:0 auto;width:100%;min-width:0}.service-article .service-article-card{padding:24px 18px}.service-article .service-article-text{font-size:16px;overflow-wrap:anywhere}.service-article-text h3{font-size:21px}.service-article-text h2{font-size:24px}.bmsList{padding:14px}.ncjump{margin-top:12px}}
+</style>
 <section class="service-hero service-hero--long-title">
   <div class="hero-wrap">
     <div class="service-hero-slider" aria-label="Hero">
@@ -24,12 +24,9 @@
 
             {{-- LEFT TEXT --}}
             <div class="service-hero-left">
-              <h1 class="service-hero-title">
-                {{ $isRu ? 'Восстановление сертификатов Tesla на нашем СТО' : 'Відновлення сертифікатів Tesla на нашому СТО' }}
-              </h1>
-              <div class="service-hero-subtitle">
-                {{ $isRu ? 'Верните полный функционал вашего авто у настоящих профессионалов' : 'Поверніть повний функціонал вашого авто у справжніх професіоналів' }}
-              </div>
+              <h1 class="service-hero-title">{{ $landing['h1'] }}</h1>
+              <div class="service-hero-subtitle">{{ $landing['lead'] }}</div>
+              <a class="ncjump" href="#faq">{{ $isRu ? 'Вопросы владельцев' : 'Запитання власників' }} ↓</a>
             </div>
 
             {{-- RIGHT FORM (как на скрине) --}}
@@ -37,12 +34,7 @@
               @csrf
 
               <div class="call-form-title">{{ $isRu ? 'ЗАКАЗАТЬ ЗВОНОК' : 'ЗАМОВИТИ ДЗВІНОК' }}</div>
-              <div class="call-form-desc">
-                {{ $isRu
-                  ? 'Оставьте свои контактные данные — наш менеджер свяжется с вами и ответит на все вопросы.'
-                  : "Залиште свої контактні дані, після чого наш менеджер зв'яжеться з Вами і відповість на всі запитання."
-                }}
-              </div>
+              <div class="call-form-desc">{{ $landing['hint'] }}</div>
 
               <div class="call-form-grid">
                 <input class="call-input" type="text" name="name" placeholder="{{ $isRu ? 'Ваше имя*' : "Ваше ім'я*" }}" required>
@@ -63,7 +55,7 @@
 
                 <textarea class="call-textarea" name="details" rows="5" placeholder="{{ $isRu ? 'Детали запроса' : 'Деталі запиту' }}"></textarea>
 
-                <button class="call-submit" type="submit">{{ $isRu ? 'Перезвонить' : 'Передзвонити' }}</button>
+                <button class="call-submit" type="submit">{{ $landing['cta'] }}</button>
               </div>
 
               <div class="call-success">
@@ -83,87 +75,16 @@
     <div class="service-article-card">
       <div class="service-article-kicker">NikolaCars</div>
 
-      <h2 class="service-article-h1">
-        {{ $isRu ? 'ВОССТАНОВЛЕНИЕ СЕРТИФИКАТОВ TESLA' : 'ВІДНОВЛЕННЯ СЕРТИФІКАТІВ TESLA' }}
-      </h2>
-
-      <div class="service-article-lines">
-        <span></span><span></span>
-      </div>
-
+      <h2 class="service-article-h1">{{ $isRu ? 'Об услуге' : 'Про послугу' }}</h2>
+      <div class="service-article-lines"><span></span><span></span></div>
       <div class="service-article-text">
-
-        <h3>{{ $isRu ? 'С гарантией через официального дилера' : 'З гарантією через офіційного дилера' }}</h3>
-
-        <p>
-          {{ $isRu
-            ? 'Если ваша Tesla перестала обновляться, не подключается к приложению или возникают ошибки при загрузке обновлений — чаще всего причина в утерянных или просроченных сертификатах.'
-            : "Якщо ваша Tesla перестала оновлюватися, не підключається до додатку або виникають помилки під час завантаження оновлень — найчастіше причина у втрачених або прострочених сертифікатах."
-          }}
-        </p>
-
-        <p>
-          {{ $isRu
-            ? 'Мы предлагаем официальное восстановление сертификатов Tesla через официальный сервис Tesla с гарантией стабильной работы обновлений в будущем.'
-            : 'Ми пропонуємо офіційне відновлення сертифікатів Tesla через офіційний сервіс Tesla, з гарантією стабільної роботи оновлень у майбутньому.'
-          }}
-        </p>
-
-        <h3>{{ $isRu ? 'Почему важно восстанавливать сертификаты официально' : 'Чому важливо відновлювати сертифікати офіційно' }}</h3>
-
-        <p>
-          {{ $isRu
-            ? 'На рынке много предложений с низкой ценой, однако в большинстве таких случаев восстановление выполняется без официального сервиса Tesla. На практике это часто приводит к повторным сбоям, проблемам с обновлениями и потере доступа к Tesla App.'
-            : 'На ринку багато пропозицій з низькою ціною, однак у більшості таких випадків відновлення виконується без офіційного сервісу Tesla. На практиці це часто призводить до повторних збоїв, проблем з оновленнями та втрати доступу до Tesla App.'
-          }}
-        </p>
-
-        <p>{{ $isRu ? 'Мы работаем только официальным путем, поэтому:' : 'Ми працюємо виключно офіційним шляхом, тому:' }}</p>
-
-        <ul class="service-final-list">
-          <li>{{ $isRu ? 'сертификаты восстанавливаются корректно;' : 'сертифікати відновлюються коректно;' }}</li>
-          <li>{{ $isRu ? 'обновления далее устанавливаются стабильно;' : 'оновлення надалі встановлюються стабільно;' }}</li>
-          <li>{{ $isRu ? 'автомобиль остаётся полностью совместимым с серверами Tesla.' : 'автомобіль залишається повністю сумісним із серверами Tesla.' }}</li>
-        </ul>
-
-        <p><strong>{{ $isRu ? 'Выбор способа восстановления — за вами.' : 'Вибір способу відновлення — за вами.' }}</strong></p>
-
-        <h3>{{ $isRu ? 'Что вы получаете' : 'Що ви отримуєте' }}</h3>
-
-        <ul class="service-final-list">
-          <li>{{ $isRu ? 'Официальное восстановление сертификатов Tesla;' : 'Офіційне відновлення сертифікатів Tesla;' }}</li>
-          <li>{{ $isRu ? 'Стабильные OTA-обновления;' : 'Стабільні OTA-оновлення;' }}</li>
-          <li>{{ $isRu ? 'Корректную работу Tesla App;' : 'Коректну роботу Tesla App;' }}</li>
-          <li>{{ $isRu ? 'Гарантию на выполненные работы;' : 'Гарантію на виконані роботи;' }}</li>
-          <li>{{ $isRu ? 'Прозрачный и безопасный процесс.' : 'Прозорий та безпечний процес.' }}</li>
-        </ul>
-
-        <h3>{{ $isRu ? 'Как проходит процесс восстановления' : 'Як проходить процес відновлення' }}</h3>
-
-        <ul class="service-final-list">
-          <li>{{ $isRu ? 'Заказываем сертификаты индивидуально под ваше авто;' : 'Замовляємо сертифікати індивідуально під ваше авто;' }}</li>
-          <li>{{ $isRu ? 'Стандартный срок ожидания — 2–3 дня (в некоторых случаях — до 1 недели);' : 'Стандартний термін очікування — 2–3 дні (у деяких випадках — до 1 тижня);' }}</li>
-          <li>{{ $isRu ? 'В день восстановления желательно заехать к нам на станцию для стабильного интернет-соединения;' : 'У день відновлення бажано заїхати до нас на станцію для забезпечення стабільного інтернет-зʼєднання;' }}</li>
-          <li>{{ $isRu ? 'Адрес: г. Киев, ул. Коллекторная, 30;' : 'Адреса: м. Київ, вул. Колекторна, 30;' }}</li>
-          <li>{{ $isRu ? 'В течение нескольких часов устанавливаем сертификаты на ваш автомобиль;' : 'Протягом декількох годин встановлюємо сертифікати на ваш автомобіль;' }}</li>
-          <li>{{ $isRu ? 'Без разбора авто, без пайки, без сторонних вмешательств.' : 'Без розбору авто, без пайки, без сторонніх втручань.' }}</li>
-        </ul>
-
-        <h3>{{ $isRu ? 'Запись на консультацию' : 'Запис на консультацію' }}</h3>
-
-        <p>
-          {!! $isRu
-            ? 'Оставьте заявку — мы проверим состояние сертификатов вашей Tesla и предложим оптимальное решение. Или звоните по номеру <a href="tel:+380975120255">+38 (097) 512 02 55</a>.'
-            : 'Залиште заявку — ми перевіримо стан сертифікатів вашої Tesla та запропонуємо оптимальне рішення. Або телефонуйте за номером <a href="tel:+380975120255">+38 (097) 512 02 55</a>.'
-          !!}
-        </p>
-
-        <p><strong>{{ $isRu ? 'Официально. Надёжно. С гарантией.' : 'Офіційно. Надійно. З гарантією.' }}</strong></p>
-
+        {!! $landing['html'] !!}
+        <div class="ncend">
+          <a href="#callForm">{{ $landing['cta'] }}</a>
+          <a href="{{ $isRu ? '/ru/services/' : '/services/' }}">{{ $isRu ? 'Все услуги' : 'Усі послуги' }} →</a>
+        </div>
       </div>
-    </div>
-  </div>
-
+      </div></div>
   <section class="reviews">
     <div class="container">
       <div class="reviews-head">
@@ -333,157 +254,10 @@
     </div>
   </section>
 
-  <section class="service-final">
-    <div class="container">
-      <div class="service-final-content">
-
-        <h2>{{ $isRu ? 'Официальное восстановление сертификатов Tesla через сервис Tesla' : 'Відновлення сертифікатів Tesla офіційно через сервіс Tesla' }}</h2>
-
-        <p>
-          {{ $isRu
-            ? 'Сертификаты Tesla — ключевой элемент, без которого автомобиль теряет значительную часть функционала. Они отвечают за OTA-обновления, корректную работу Tesla App, синхронизацию с серверами Tesla, навигацию, онлайн-сервисы и безопасность соединения.'
-            : 'Сертифікати Tesla — це ключовий елемент, без якого автомобіль втрачає значну частину свого функціоналу. Саме вони відповідають за отримання OTA-оновлень, коректну роботу Tesla App, синхронізацію з серверами Tesla, навігацію, онлайн-сервіси та безпеку з’єднання.'
-          }}
-        </p>
-
-        <p>{{ $isRu ? 'Если ваша Tesla:' : 'Якщо ваша Tesla:' }}</p>
-
-        <ul class="service-final-list">
-          <li>{{ $isRu ? 'не получает обновления;' : 'не отримує оновлення;' }}</li>
-          <li>{{ $isRu ? 'зависает при загрузке на 0%, 50% или 100%;' : 'зависає під час завантаження на 0%, 50% або 100%;' }}</li>
-          <li>{{ $isRu ? 'долго показывает 0 B/s;' : 'довго показує 0 B/s;' }}</li>
-          <li>{{ $isRu ? 'не подключается к Tesla App;' : 'не підключається до Tesla App;' }}</li>
-          <li>{{ $isRu ? 'потеряла европейскую навигацию;' : 'втратила європейську навігацію;' }}</li>
-        </ul>
-
-        <p>
-          {{ $isRu
-            ? 'в большинстве случаев проблема именно в утерянных или просроченных сертификатах Tesla.'
-            : 'у більшості випадків проблема полягає саме у втрачених або прострочених сертифікатах Tesla.'
-          }}
-        </p>
-
-        <p>
-          {{ $isRu
-            ? 'Мы предлагаем официальное восстановление сертификатов Tesla через официальный сервис Tesla с гарантией стабильной работы в будущем.'
-            : 'Ми пропонуємо офіційне відновлення сертифікатів Tesla через офіційний сервіс Tesla з гарантією стабільної роботи у майбутньому.'
-          }}
-        </p>
-
-        <h3>{{ $isRu ? 'Почему в Tesla «слетают» сертификаты' : 'Чому в Tesla злітають сертифікати' }}</h3>
-
-        <p>{{ $isRu ? 'Самые распространённые причины:' : 'Найпоширеніші причини:' }}</p>
-
-        <ul class="service-final-list">
-          <li>{{ $isRu ? 'автомобиль долго не был подключён к интернету;' : 'автомобіль тривалий час не був підключений до інтернету;' }}</li>
-          <li>{{ $isRu ? 'авто было импортировано из другого региона;' : 'авто було імпортоване з іншого регіону;' }}</li>
-          <li>{{ $isRu ? 'использовались некорректные/неофициальные вмешательства;' : 'використовувалося некоректне або неофіційне втручання;' }}</li>
-          <li>{{ $isRu ? 'менялись модули без последующей синхронизации;' : 'змінювалися модулі без подальшої синхронізації;' }}</li>
-          <li>{{ $isRu ? 'авто долго не получало OTA-обновления.' : 'авто довго не отримувало OTA-оновлення.' }}</li>
-        </ul>
-
-        <p>
-          {{ $isRu
-            ? 'В результате Tesla перестаёт «доверять» соединению с серверами, и доступ к сервисам ограничивается.'
-            : 'У результаті Tesla перестає «довіряти» з’єднанню з серверами, і доступ до сервісів обмежується.'
-          }}
-        </p>
-
-        <h3>{{ $isRu ? 'Почему важно выбирать официальное восстановление' : 'Чому важливо обирати офіційне відновлення' }}</h3>
-
-        <p>
-          {{ $isRu
-            ? 'На рынке можно найти предложения дешевле, но не все из них работают через официальные каналы Tesla.'
-            : 'На ринку можна знайти пропозиції з нижчою вартістю, проте не всі з них передбачають роботу через офіційні канали Tesla.'
-          }}
-        </p>
-
-        <p>{{ $isRu ? 'Последствия неофициального вмешательства:' : 'Наслідки неофіційного втручання:' }}</p>
-
-        <ul class="service-final-list">
-          <li>{{ $isRu ? 'повторные ошибки обновлений;' : 'повторні помилки оновлень;' }}</li>
-          <li>{{ $isRu ? 'проблемы с Tesla App;' : 'проблеми з Tesla App;' }}</li>
-          <li>{{ $isRu ? 'сбои навигации;' : 'збої навігації;' }}</li>
-          <li>{{ $isRu ? 'блокировка сервисов после очередного OTA.' : 'блокування сервісів після чергового OTA.' }}</li>
-        </ul>
-
-        <p>
-          {{ $isRu
-            ? 'Мы принципиально работаем только официальным путём — это помогает избежать подобных проблем.'
-            : 'Ми принципово працюємо виключно офіційним шляхом, що дозволяє уникнути цих проблем.'
-          }}
-        </p>
-
-        <h3>{{ $isRu ? 'Как проходит восстановление сертификатов Tesla' : 'Як проходить відновлення сертифікатів Tesla' }}</h3>
-
-        <ul class="service-final-list">
-          <li>{{ $isRu ? 'проверка состояния сертификатов и подключения автомобиля;' : 'перевірка стану сертифікатів та підключення автомобіля;' }}</li>
-          <li>{{ $isRu ? 'заказ сертификатов индивидуально под конкретное авто;' : 'замовлення сертифікатів індивідуально під конкретне авто;' }}</li>
-          <li>{{ $isRu ? 'стандартный срок ожидания — 2–3 дня (иногда до 7 дней);' : 'стандартний термін очікування — 2–3 дні (інколи до 7 днів);' }}</li>
-          <li>{{ $isRu ? 'в день восстановления рекомендуем заехать к нам на станцию;' : 'у день відновлення рекомендуємо заїхати до нас на станцію;' }}</li>
-          <li>{{ $isRu ? 'адрес: г. Киев, ул. Коллекторная, 30;' : 'адреса: м. Київ, вул. Колекторна, 30;' }}</li>
-          <li>{{ $isRu ? 'обеспечиваем стабильное и быстрое интернет-соединение;' : "забезпечуємо стабільне та швидке інтернет-зʼєднання;" }}</li>
-          <li>{{ $isRu ? 'в течение нескольких часов устанавливаем сертификаты на автомобиль.' : 'протягом кількох годин встановлюємо сертифікати на автомобіль.' }}</li>
-        </ul>
-
-        <p>
-          {{ $isRu
-            ? 'Все работы выполняются без разбора авто, без пайки и без физических вмешательств.'
-            : 'Всі роботи виконуються без розбору авто, без пайки, без фізичних втручань.'
-          }}
-        </p>
-
-        <h3>{{ $isRu ? 'Что вы получите после восстановления' : 'Що ви отримуєте після відновлення' }}</h3>
-
-        <ul class="service-final-list">
-          <li>{{ $isRu ? 'стабильные OTA-обновления программного обеспечения;' : 'стабільні OTA-оновлення програмного забезпечення;' }}</li>
-          <li>{{ $isRu ? 'полноценную работу Tesla App;' : 'повноцінну роботу Tesla App;' }}</li>
-          <li>{{ $isRu ? 'корректную синхронизацию с серверами Tesla;' : 'коректну синхронізацію з серверами Tesla;' }}</li>
-          <li>{{ $isRu ? 'европейскую навигацию и карты (для поддерживаемых авто);' : 'європейську навігацію та карти (для авто, що підтримують);' }}</li>
-          <li>{{ $isRu ? 'сохранение рыночной стоимости автомобиля;' : 'збереження вартості автомобіля;' }}</li>
-          <li>{{ $isRu ? 'гарантию на выполненные работы.' : 'гарантію на виконані роботи.' }}</li>
-        </ul>
-
-        <h3>{{ $isRu ? 'Для каких моделей подходит услуга' : 'Для яких моделей підходить послуга' }}</h3>
-
-        <ul class="service-final-list">
-          <li>Tesla Model S;</li>
-          <li>Tesla Model 3;</li>
-          <li>Tesla Model X;</li>
-          <li>Tesla Model Y.</li>
-        </ul>
-
-        <p>
-          {{ $isRu
-            ? 'Услуга подходит для автомобилей, импортированных из Европы и США.'
-            : 'Послуга підходить для автомобілів, імпортованих з Європи та США.'
-          }}
-        </p>
-
-        <h3>{{ $isRu ? 'Почему это важно для стоимости автомобиля' : 'Чому це важливо для вартості автомобіля' }}</h3>
-
-        <p>
-          {{ $isRu
-            ? 'Tesla без актуальных сертификатов заметно теряет рыночную стоимость. Отсутствие обновлений и Tesla App — серьёзный минус при продаже и дальнейшей эксплуатации. Официальное восстановление сертификатов возвращает полный функционал и сохраняет ликвидность авто.'
-            : 'Tesla без актуальних сертифікатів значно втрачає свою ринкову цінність. Відсутність оновлень і Tesla App — це серйозний мінус при продажу або подальшій експлуатації. Офіційне відновлення сертифікатів дозволяє повернути автомобілю повний функціонал та зберегти його ліквідність.'
-          }}
-        </p>
-
-        <h3>{{ $isRu ? 'Запись на консультацию' : 'Запис на консультацію' }}</h3>
-
-        <p>
-          {{ $isRu
-            ? 'Мы предоставим полную консультацию, проверим состояние сертификатов вашей Tesla и предложим оптимальное официальное решение.'
-            : 'Ми надамо повну консультацію, перевіримо стан сертифікатів вашої Tesla та запропонуємо оптимальне офіційне рішення.'
-          }}
-        </p>
-
-        <p><strong>{{ $isRu ? 'Официально. Безопасно. С гарантией.' : 'Офіційно. Безпечно. З гарантією.' }}</strong></p>
-
-      </div>
-    </div>
-  </section>
+  
 </section>
+
+@include('partials.service-related', ['serviceSlug' => 'vidnovlennya-sertyfikativ-tesla'])
 
 @push('scripts')
 <script>
@@ -492,6 +266,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!form) return;
 
   const submitBtn = form.querySelector('.call-submit');
+  const successMessage = form.querySelector('.call-success');
+  const defaultSuccessMessage = successMessage?.textContent.trim() || '';
   const csrf = form.querySelector('input[name="_token"]')?.value || '';
 
   const phoneInput = document.getElementById('phoneInput');
@@ -547,14 +323,14 @@ document.addEventListener('DOMContentLoaded', () => {
     fd.append('utm', utmPairs.join('&'));
 
     try {
-      const res = await fetch(form.action, {
+      const res = await (window.ncLeadRequest?.post ?? fetch)(form.action, {
         method: 'POST',
         headers: {
           'X-CSRF-TOKEN': csrf,
           'Accept': 'application/json'
         },
         body: fd
-      });
+      }, 'service_callback');
 
       const json = await res.json().catch(() => ({}));
 
@@ -564,7 +340,12 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      form.reset();
+      window.ncLeadRequest?.complete('service_callback', json);
+      window.ncAnalytics?.lead('service_callback', json);
+      if (successMessage) {
+        successMessage.textContent = window.ncLeadSuccessMessage(json, defaultSuccessMessage);
+      }
+          form.reset();
       form.classList.add('is-success');
     } catch (err) {
       console.error(err);

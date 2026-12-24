@@ -2,6 +2,7 @@
 <html lang="{{ $locale === 'ru' ? 'ru' : 'uk' }}">
 <head>
   <meta charset="utf-8">
+  @include('partials.analytics')
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   @php
@@ -12,11 +13,14 @@
   @endphp
   <title>{{ $seoTitle ?? ($locale === 'ru' ? 'Запчасти Tesla — NikolaCars' : 'Запчастини Tesla — NikolaCars') }}</title>
   <meta name="description" content="{{ $seoDescription ?? ($locale === 'ru' ? 'Оригинальные запчасти Tesla в наличии в Киеве.' : 'Оригінальні запчастини Tesla в наявності у Києві.') }}">
+  @if(!empty($seoImage))
+    <meta property="og:image" content="{{ $seoImage }}">
+  @endif
   @if($seoNoindex ?? false)<meta name="robots" content="noindex, follow">@endif
   <link rel="canonical" href="https://nikolacars.kiev.ua{{ $locale === 'ru' ? $seoRuPath : $seoUaPath }}{{ $seoPageQuery }}">
-  <link rel="alternate" hreflang="uk-UA" href="https://nikolacars.kiev.ua{{ $seoUaPath }}{{ $seoPageQuery }}">
-  <link rel="alternate" hreflang="ru-UA" href="https://nikolacars.kiev.ua{{ $seoRuPath }}{{ $seoPageQuery }}">
-  <link rel="alternate" hreflang="x-default" href="https://nikolacars.kiev.ua{{ $seoUaPath }}{{ $seoPageQuery }}">
+  @if($seoUaAlternate ?? true)<link rel="alternate" hreflang="uk-UA" href="https://nikolacars.kiev.ua{{ $seoUaPath }}{{ $seoPageQuery }}">@endif
+  @if($seoRuAlternate ?? true)<link rel="alternate" hreflang="ru-UA" href="https://nikolacars.kiev.ua{{ $seoRuPath }}{{ $seoPageQuery }}">@endif
+  @if($seoUaAlternate ?? true)<link rel="alternate" hreflang="x-default" href="https://nikolacars.kiev.ua{{ $seoUaPath }}{{ $seoPageQuery }}">@endif
   @foreach(($seoStructuredData ?? []) as $schema)
     <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
   @endforeach
@@ -24,7 +28,10 @@
   <link rel="preconnect" href="https://sklad.nikolacars.kiev.ua" crossorigin>
   <link rel="dns-prefetch" href="//sklad.nikolacars.kiev.ua">
   <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
-  <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=35">
+  <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
+  <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261222-check-part">
+  <link rel="stylesheet" href="{{ asset('assets/css/parts-contact.css') }}?v=20261031-online-hours-1">
+  <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
 </head>
 <body class="parts-page">
 @php
@@ -40,11 +47,12 @@
 <div class="topbar">
   <div class="container topbar-inner">
     <div class="topbar-left">
-      <span class="topbar-item"><span class="emoji">🕒</span>{{ $isRu ? 'с 9:00 до 19:00' : 'з 9:00 до 19:00' }}</span>
+      <span class="topbar-item"><span class="emoji">🕒</span>{{ $isRu ? 'с 10:00 до 18:00' : 'з 10:00 до 18:00' }}</span>
       <a class="topbar-item" href="mailto:nikola.carsua@gmail.com"><span class="emoji">✉️</span>nikola.carsua@gmail.com</a>
     </div>
     <div class="topbar-right">
-      <a class="topbar-item" href="tel:+380975120255"><span class="emoji">📞</span>+38 (097) 512 02 55</a>
+      <a class="topbar-item binct-phone-number-1" href="tel:+380990698380"><span class="emoji">📞</span>+38 (099) 069 83 80</a>
+      <a class="topbar-item binct-phone-number-2" href="tel:+380634730819"><span class="emoji">📞</span>+38 (063) 473 08 19</a>
       <span class="topbar-item"><span class="emoji">📍</span>{{ $isRu ? 'г. Киев, ул. Коллекторная, 30' : 'м. Київ, вул. Колекторна, 30' }}</span>
       <div class="social" aria-label="{{ $isRu ? 'Соцсети' : 'Соцмережі' }}">
         <a href="https://www.facebook.com/nikolacarsua/" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.56 9.88v-7H8.1V12h2.34V9.8c0-2.32 1.38-3.6 3.5-3.6 1.02 0 2.08.18 2.08.18v2.28h-1.17c-1.15 0-1.5.71-1.5 1.44V12h2.56l-.41 2.88h-2.15v7A10 10 0 0 0 22 12z"/></svg></a>
@@ -74,16 +82,14 @@
       </div>
       @include('partials.parts-dropdown', ['locale' => $loc, 'active' => true])
       <a href="{{ $isRu ? '/ru/testimonial/' : '/testimonial/' }}">{{ $isRu ? 'Отзывы' : 'Відгуки' }}</a>
-      <a href="{{ $isRu ? '/ru/news/' : '/news/' }}">{{ $isRu ? 'Новости' : 'Новини' }}</a>
       <a href="{{ $isRu ? '/ru/contacts/' : '/contacts/' }}">{{ $isRu ? 'Контакты' : 'Контакти' }}</a>
+      @include('partials.mobile-menu-phones')
     </nav>
-    <div class="lang"><a class="pill {{ !$isRu ? 'active' : '' }}" href="{{ $uaUrl }}">UA</a><a class="pill {{ $isRu ? 'active' : '' }}" href="{{ $ruUrl }}">RU</a></div>
+    <div class="lang">@include('partials.header-cart')<a class="pill {{ !$isRu ? 'active' : '' }}" href="{{ $uaUrl }}" @if(!$isRu) aria-current="page" @endif>UA</a><a class="pill {{ $isRu ? 'active' : '' }}" href="{{ $ruUrl }}" @if($isRu) aria-current="page" @endif>RU</a></div>
   </div>
 </header>
 
-<button type="button" class="parts-floating-cart" data-open-cart aria-label="{{ $isRu ? 'Открыть корзину' : 'Відкрити кошик' }}">
-  {{ $isRu ? 'Корзина' : 'Кошик' }} <span data-cart-count>0</span>
-</button>
+  @include('partials.cart-modal')
   @yield('content')
   @stack('scripts')
 <script>
@@ -134,5 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
   closeMenu();
 });
 </script>
+@include('partials.parts-contact')
+@include('partials.call-tracking')
 </body>
 </html>

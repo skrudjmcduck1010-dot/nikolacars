@@ -5,11 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Page;
 use App\Models\Post;
 use App\Services\SkladStorefrontClient;
-use Illuminate\Http\Client\ConnectionException;
+use App\Services\CatalogPath;
+use App\Services\SitemapPartsIndex;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Response;
-use RuntimeException;
 
 class SiteController extends Controller
 {
@@ -64,7 +64,7 @@ class SiteController extends Controller
 
     public function sitemapPages(Request $request)
     {
-        $xml = Cache::remember('sitemap:pages:xml:v1', now()->addDay(), function (): string {
+        $xml = Cache::remember('sitemap:pages:xml:v2', now()->addDay(), function (): string {
             $paths = [
                 '/',
                 '/ru/',
@@ -72,8 +72,6 @@ class SiteController extends Controller
                 '/ru/services/',
                 '/testimonial/',
                 '/ru/testimonial/',
-                '/news/',
-                '/ru/news/',
                 '/contacts/',
                 '/ru/contacts/',
                 '/privacy-policy/',
@@ -115,24 +113,24 @@ class SiteController extends Controller
         abort_unless(in_array($locale, ['uk', 'ru'], true), 404);
 
         $xml = Cache::flexible(
-            'sitemap:parts:'.$locale.':xml:v7',
+            'sitemap:parts:'.$locale.':xml:v12',
             [3600, 604800],
             function () use ($locale, $storefront): string {
-                $partsIndex = $this->partsIndex($storefront);
+                $partsIndex = SitemapPartsIndex::read($storefront);
                 $prefix = $locale === 'ru' ? '/ru/parts' : '/parts';
                 $paths = [[$prefix, $partsIndex['updated_at'] ?? null]];
                 $sections = $partsIndex['locales'][$locale] ?? [];
 
                 foreach (($sections['models'] ?? []) as $model) {
                     if (! empty($model['slug'])) {
-                        $paths[] = [$prefix.'/'.$model['slug'], $partsIndex['updated_at'] ?? null];
+                        $paths[] = [$prefix.'/'.CatalogPath::canonicalModel($model['slug']), $partsIndex['updated_at'] ?? null];
                     }
                 }
 
                 foreach (($sections['categories'] ?? []) as $category) {
                     if (! empty($category['slug'])
                         && ! in_array($category['slug'], self::NON_INDEXABLE_CATEGORY_SLUGS, true)) {
-                        $paths[] = [$prefix.'/'.$category['slug'], $partsIndex['updated_at'] ?? null];
+                        $paths[] = [$prefix.'/'.CatalogPath::localized($category['slug'], $locale), $partsIndex['updated_at'] ?? null];
                     }
                 }
 
@@ -144,7 +142,7 @@ class SiteController extends Controller
                         && ! empty($section['category_slug'])
                         && ! in_array($section['category_slug'], self::NON_INDEXABLE_CATEGORY_SLUGS, true)) {
                         $paths[] = [
-                            $prefix.'/'.$section['model_slug'].'/'.$section['category_slug'],
+                            $prefix.'/'.CatalogPath::canonicalModel($section['model_slug']).'/'.CatalogPath::localized($section['category_slug'], $locale),
                             $partsIndex['updated_at'] ?? null,
                         ];
                     }
@@ -152,7 +150,11 @@ class SiteController extends Controller
 
                 foreach (($partsIndex['products'] ?? []) as $product) {
                     if (! empty($product['id']) && ! empty($product['url_slug'])) {
-                        $paths[] = [$prefix.'/'.$product['url_slug'], $product['updated_at'] ?? null];
+                        $paths[] = [
+                            $prefix.'/'.$product['url_slug'],
+                            $product['updated_at'] ?? null,
+                            array_values(array_filter([$product['image_url'] ?? null])),
+                        ];
                     }
                 }
 
@@ -163,39 +165,29 @@ class SiteController extends Controller
         return $this->xmlResponse($request, $xml, 3600);
     }
 
-    protected function partsIndex(SkladStorefrontClient $storefront): array
-    {
-        try {
-            return Cache::remember('sitemap:parts-index:v5', now()->addHour(), function () use ($storefront): array {
-                $response = $storefront->seoIndex();
-                if (! $response->successful() || ! is_array($response->json())) {
-                    throw new RuntimeException('Warehouse SEO index returned HTTP '.$response->status().'.');
-                }
-
-                $payload = $response->json();
-                Cache::put('sitemap:parts-index:stale:v5', $payload, now()->addDays(7));
-
-                return $payload;
-            });
-        } catch (ConnectionException|RuntimeException $exception) {
-            report($exception);
-
-            return Cache::get('sitemap:parts-index:stale:v5', Cache::get('sitemap:parts-index:stale:v4', []));
-        }
-    }
-
     protected function sitemapItems(array $paths): array
     {
         $base = 'https://nikolacars.kiev.ua';
         $items = [];
 
         foreach ($paths as $entry) {
-            [$path, $lastModified] = is_array($entry) ? [$entry[0], $entry[1] ?? null] : [$entry, null];
+            [$path, $lastModified, $images] = is_array($entry)
+                ? [$entry[0], $entry[1] ?? null, $entry[2] ?? []]
+                : [$entry, null, []];
             $path = '/'.trim((string) $path, '/');
             $url = $base.($path === '/' ? '/' : $path.'/');
             $items[$url] = array_filter([
                 'loc' => $url,
                 'lastmod' => $lastModified ? substr((string) $lastModified, 0, 10) : null,
+                'images' => array_values(array_filter($images, static function ($image): bool {
+                    if (!is_string($image) || !filter_var($image, FILTER_VALIDATE_URL)) {
+                        return false;
+                    }
+                    $host = strtolower((string) parse_url($image, PHP_URL_HOST));
+                    return parse_url($image, PHP_URL_SCHEME) === 'https'
+                        && !str_ends_with($host, '.test') && !str_ends_with($host, '.local')
+                        && $host !== 'localhost' && !filter_var(trim($host, '[]'), FILTER_VALIDATE_IP);
+                })),
             ]);
         }
 

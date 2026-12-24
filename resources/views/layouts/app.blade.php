@@ -2,6 +2,7 @@
 <html lang="{{ ($locale ?? 'uk') === 'ru' ? 'ru' : 'uk' }}">
 <head>
   <meta charset="utf-8">
+  @include('partials.analytics')
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
 
@@ -29,8 +30,26 @@
   <link rel="icon" type="image/png" sizes="96x96" href="{{ asset('favicon-96x96.png') }}">
   <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
 
+  <script>
+  // Shared success copy for every callback form. The server determines opening hours.
+  window.ncLeadSuccessMessage = function (result, workingMessage) {
+    if (result?.after_hours !== true) return workingMessage;
+    let message = @json((($locale ?? 'uk') === 'ru') ? 'Заявка отправлена в нерабочее время. Мы обработаем её в ближайшее рабочее время. График работы: пн–пт, 10:00–18:00.' : 'Заявку надіслано в неробочий час. Ми опрацюємо її в найближчий робочий час. Графік роботи: пн–пт, 10:00–18:00.');
+    const date = result.next_working_at ? new Date(result.next_working_at) : null;
+    if (date && !Number.isNaN(date.getTime())) {
+      const nextWorkingTime = new Intl.DateTimeFormat(@json((($locale ?? 'uk') === 'ru') ? 'ru-UA' : 'uk-UA'), {
+        day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv'
+      }).format(date);
+      message += ' ' + @json((($locale ?? 'uk') === 'ru') ? 'Ближайшее рабочее время' : 'Найближчий робочий час') + ': ' + nextWorkingTime + '.';
+    }
+    return message;
+  };
+  </script>
+
   @stack('head')
   <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
+  <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
+  <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
 </head>
 
 <body>
@@ -92,7 +111,7 @@
     <div class="topbar-left">
       <span class="topbar-item">
         <span class="emoji">🕒</span>
-        {{ $isRu ? 'с 9:00 до 19:00' : 'з 9:00 до 19:00' }}
+        {{ $isRu ? 'с 10:00 до 18:00' : 'з 10:00 до 18:00' }}
       </span>
 
       <a class="topbar-item" href="mailto:nikola.carsua@gmail.com">
@@ -186,13 +205,13 @@
 
       @include('partials.parts-dropdown', ['locale' => $loc])
       <a href="{{ $loc === 'ru' ? '/ru/testimonial/' : '/testimonial/' }}">{{ $L['reviews'] }}</a>
-      <a href="{{ $loc === 'ru' ? '/ru/news/' : '/news/' }}">{{ $L['news'] }}</a>
       <a href="{{ $loc === 'ru' ? '/ru/contacts/' : '/contacts/' }}">{{ $L['contacts'] }}</a>
+      @include('partials.mobile-menu-phones')
     </nav>
 
-    <div class="lang">
-      <a class="pill {{ $loc === 'uk' ? 'active' : '' }}" href="{{ $uaUrl }}">UA</a>
-      <a class="pill {{ $loc === 'ru' ? 'active' : '' }}" href="{{ $ruUrl }}">RU</a>
+    <div class="lang">@include('partials.header-cart')
+      <a class="pill {{ $loc === 'uk' ? 'active' : '' }}" href="{{ $uaUrl }}" @if($loc === 'uk') aria-current="page" @endif>UA</a>
+      <a class="pill {{ $loc === 'ru' ? 'active' : '' }}" href="{{ $ruUrl }}" @if($loc === 'ru') aria-current="page" @endif>RU</a>
     </div>
 
   </div>
@@ -239,7 +258,7 @@
       <div class="contact-icon phone">📞</div>
       <div>
         <div class="contact-title">{{ $isRu ? 'Перезвоните мне' : 'Передзвоніть мені' }}</div>
-        <div class="contact-sub">{{ $isRu ? 'В течение 30 секунд' : 'Протягом 30 секунд' }}</div>
+        <div class="contact-sub">{{ $isRu ? 'В рабочее время' : 'У робочий час' }}</div>
       </div>
     </button>
   </div>
@@ -249,7 +268,7 @@
     <button type="button" class="callback-close" id="closeCallbackWidget" aria-label="{{ $isRu ? 'Закрыть' : 'Закрити' }}">×</button>
 
     <div class="callback-title">
-      {!! $isRu ? 'Введите ваш номер телефона<br>и мы перезвоним в течение 30 секунд' : 'Введіть ваш номер телефону<br>і ми передзвонимо протягом 30 секунд' !!}
+      {!! $isRu ? 'Введите ваш номер телефона<br>и мы перезвоним в рабочее время' : 'Введіть ваш номер телефону<br>і ми передзвонимо у робочий час' !!}
     </div>
 
     <div class="callback-phone">
@@ -363,14 +382,14 @@ document.addEventListener('DOMContentLoaded', function(){
     fd.append('utm', utmPairs.join('&'));
 
     try {
-      const res = await fetch(leadUrl, {
+      const res = await (window.ncLeadRequest?.post ?? fetch)(leadUrl, {
         method: 'POST',
         headers: {
           'X-CSRF-TOKEN': csrf,
           'Accept': 'application/json'
         },
         body: fd
-      });
+      }, 'callback_widget');
 
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) {
@@ -379,8 +398,10 @@ document.addEventListener('DOMContentLoaded', function(){
         return;
       }
 
+      window.ncLeadRequest?.complete('callback_widget', json);
+      window.ncAnalytics?.lead('callback_widget', json);
       phoneInput.value = '';
-      alert(i18n.thanks);
+      alert(window.ncLeadSuccessMessage(json, i18n.thanks));
       closeAll();
     } catch (err) {
       console.error(err);
@@ -480,5 +501,6 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
+@include('partials.call-tracking')
 </body>
 </html>

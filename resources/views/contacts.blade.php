@@ -51,13 +51,23 @@
           </div>
         </a>
 
-        <a class="contact-item" href="tel:+380990698380">
+        <a class="contact-item binct-phone-number-1" href="tel:+380990698380">
           <div class="contact-icon">📱</div>
           <div>
             <div class="contact-label">
               {{ $isRu ? 'ТЕЛЕФОН (ЗАПЧАСТИ)' : 'ТЕЛЕФОН (ЗАПЧАСТИНИ)' }}
             </div>
             <div class="contact-value">+38 (099) 069 83 80</div>
+          </div>
+        </a>
+
+        <a class="contact-item binct-phone-number-2" href="tel:+380634730819">
+          <div class="contact-icon">📱</div>
+          <div>
+            <div class="contact-label">
+              {{ $isRu ? 'ТЕЛЕФОН (ЗАПЧАСТИ)' : 'ТЕЛЕФОН (ЗАПЧАСТИНИ)' }}
+            </div>
+            <div class="contact-value">+38 (063) 473 08 19</div>
           </div>
         </a>
 
@@ -225,16 +235,18 @@
       }
 
       try {
-        const res = await fetch(form.action, {
+        const res = await (window.ncLeadRequest?.post ?? fetch)(form.action, {
           method: 'POST',
           headers: { 'X-Requested-With': 'XMLHttpRequest' },
           body: new FormData(form),
-        });
+        }, 'contacts_callback');
 
         const json = await res.json().catch(() => null);
 
         if (res.ok && json && (json.ok === true || json.success === true)) {
-          if (status) status.textContent = t('✅ Отправлено! Мы свяжемся с вами.', '✅ Надіслано! Ми зв’яжемося з вами.');
+          if (status) status.textContent = window.ncLeadSuccessMessage(json, t('✅ Отправлено! Мы свяжемся с вами.', '✅ Надіслано! Ми зв’яжемося з вами.'));
+          window.ncLeadRequest?.complete('contacts_callback', json);
+          window.ncAnalytics?.lead('contacts_callback', json);
           form.reset();
           if (phoneInput) phoneInput.value = '+380';
         } else {

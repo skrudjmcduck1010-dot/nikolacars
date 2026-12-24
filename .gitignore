@@ -12,12 +12,7 @@
 .env
 .env.*
 !.env.example
-# Local data and deployment backups
-*.sqlite
-*.sqlite-*
-*.zip
-*.backup-*
-/.ftp-download*
-/.local-*
-/.vscode/
-/storage/app/private/*
+/.codex-tmp/
+
+# Local GSC export archives; reviewed extracted evidence is tracked.
+/docs/reports/gsc-audit-2026-11-08-sources/*.zip

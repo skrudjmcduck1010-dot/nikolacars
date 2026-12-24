@@ -17,24 +17,24 @@ document.addEventListener('DOMContentLoaded', () => {
     sort: initialParams.get('sort') || 'newest',
     page: Math.max(1, Number(initialParams.get('page')) || 1), lastPage: 1, models: [], categories: [], products: [], total: 0
   };
-  const cartKey = 'nikolacars-parts-cart-v1';
-  let cart = JSON.parse(localStorage.getItem(cartKey) || '[]').filter(item => Number(item?.price_uah) > 0);
-  let cityTimer;
-  let warehouseTimer;
+  let cart = window.ncCartStorage.read().filter(item => Number(item?.price_uah) > 0);
   let searchTimer;
   let searchAbort;
   let searchSuggestionQuery = '';
   let searchSuggestionPage = 0;
   let searchSuggestionLastPage = 1;
+  let searchSuggestionOrderVersion;
   let searchSuggestionLoading = false;
   let searchSuggestionProducts = [];
   let searchSuggestionTotal = 0;
 
   const money = value => `${new Intl.NumberFormat(root.dataset.locale === 'ru' ? 'ru-UA' : 'uk-UA', { maximumFractionDigits: 0 }).format(value)} ${t.uah}`;
   const hasPrice = product => Number(product?.price_uah) > 0;
-  const priceLabel = product => hasPrice(product) ? money(product.price_uah) : t.priceOnRequest;
+  const priceLabel = product => hasPrice(product)
+    ? money(product.price_uah)
+    : `<strong>${escapeHtml(t.priceOnRequest)} ${escapeHtml(t.byPhone)}</strong><span><a href="tel:+380501753084">${escapeHtml(t.pricePhone)}</a></span>`;
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
-  const saveCart = () => { localStorage.setItem(cartKey, JSON.stringify(cart)); renderCart(); renderProducts(); };
+  const saveCart = () => { window.ncCartStorage.write(cart); renderCart(); renderProducts(); };
   const sectionUrl = (modelSlug = '', categorySlug = '') => {
     const base = root.dataset.catalogBase;
     if (modelSlug && categorySlug) return `${base}/${modelSlug}/${categorySlug}/`;
@@ -45,7 +45,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const subcategoryUrl = (modelSlug = '', categoryPathSlug = '') => {
     const base = root.dataset.catalogBase;
     if (!categoryPathSlug) return modelSlug ? `${base}/${modelSlug}/` : `${base}/`;
-    const categoryPath = categoryPathSlug.split('--').filter(Boolean).join('/');
+    const normalizedPath = categoryPathSlug.split(/(?:\/|--)+/).filter(Boolean).join('/');
+    const categoryPath = window.partsPreferredCategoryPaths?.[modelSlug]?.[normalizedPath] || normalizedPath;
     return modelSlug
       ? `${base}/${modelSlug}/${categoryPath}/`
       : `${base}/${categoryPath}/`;
@@ -59,9 +60,14 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>`).join('');
   }
 
+  let trackedSearch = '';
+  let catalogRequest;
+  let orderVersion;
   function applyCatalog(data, append = false) {
+    orderVersion = data.pagination?.order_version;
     state.models = data.models || [];
     state.categories = data.categories || [];
+    state.navigation = Array.isArray(data.navigation) ? data.navigation : null;
     state.model = data.selection?.model || state.model;
     state.category = data.selection?.category || state.category;
     state.modelSlug = data.selection?.model_slug || state.modelSlug;
@@ -70,32 +76,59 @@ document.addEventListener('DOMContentLoaded', () => {
     state.categoryPathSlug = data.selection?.category_path_slug ?? state.categoryPathSlug;
     state.products = append ? [...state.products, ...(data.products || [])] : (data.products || []);
     state.total = data.pagination?.total || 0;
+    if (!append && state.q !== trackedSearch) {
+      trackedSearch = state.q;
+      window.ncAnalytics?.search(state.q, state.total);
+    }
     state.page = data.pagination?.page || state.page;
     state.lastPage = data.pagination?.last_page || 1;
     render();
   }
 
   async function loadCatalog(append = false) {
-    const params = new URLSearchParams({ page: state.page, per_page: 24, sort: state.sort });
-    if (state.model) params.set('model', state.model);
-    if (state.category) params.set('category', state.category);
+    if (append && (catalogRequest || state.page >= state.lastPage)) return;
+    catalogRequest?.abort();
+    const request = catalogRequest = new AbortController();
+    const more = $('[data-more]');
+    const retry = $('[data-catalog-retry]');
+    if (retry) retry.hidden = true;
+    more.disabled = true;
+    const page = state.page + (append ? 1 : 0);
+    const params = new URLSearchParams({ page, per_page: 24, sort: state.sort });
+    if (state.model && !state.modelSlug) params.set('model', state.model);
+    if (state.category && !state.categorySlug && !state.categoryPathSlug) params.set('category', state.category);
     if (state.modelSlug) params.set('model_slug', state.modelSlug);
-    if (state.categorySlug) params.set('category_slug', state.categorySlug);
+    if (state.categorySlug && !state.categoryPathSlug) params.set('category_slug', state.categorySlug);
     if (state.categoryPathSlug) params.set('category_path_slug', state.categoryPathSlug);
     if (state.q) params.set('q', state.q);
     if (!append && state.products.length === 0) renderLoading();
     $('[data-products]').classList.add('loading');
     try {
-      const response = await fetch(`${root.dataset.catalogUrl}?${params}`, { headers: { Accept: 'application/json' } });
+      const response = await fetch(`${root.dataset.catalogUrl}?${params}`, { headers: { Accept: 'application/json' }, signal: request.signal });
       const data = await response.json();
+      if (request.signal.aborted) return;
       if (!response.ok) throw new Error(data.message || t.loadError);
+      if (append && orderVersion !== data.pagination?.order_version) {
+        location.assign(paginationUrl(1));
+        return;
+      }
       applyCatalog(data, append);
     } catch (error) {
-      if (!append) $('[data-products]').innerHTML = '';
+      if (request.signal.aborted) return;
+      if (!append) {
+        Object.assign(state, { products: [], total: 0, page: 1, lastPage: 1 });
+        orderVersion = undefined;
+        render();
+        if (retry) retry.hidden = false;
+      }
       $('[data-empty]').hidden = false;
-      $('[data-empty]').textContent = error.message || t.loadError;
+      $('[data-empty]').textContent = append && error.message ? error.message : t.loadError;
     } finally {
-      $('[data-products]').classList.remove('loading');
+      if (catalogRequest === request) {
+        catalogRequest = null;
+        more.disabled = false;
+        $('[data-products]').classList.remove('loading');
+      }
     }
   }
 
@@ -118,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const imageWidth = Number(product.thumbnail_width || 360);
         const imageHeight = Number(product.thumbnail_height || 300);
         const productUrl = `${root.dataset.productBase}/${product.url_slug || product.id}/`;
-        const codes = [product.part_number, product.sku].filter(Boolean).join(' · ');
+        const codes = [product.display_part_number || product.part_number, product.sku].filter(Boolean).join(' · ');
         return `<a href="${productUrl}" class="parts-search-suggestion" role="option">
           <span class="parts-search-suggestion-image ${imageUrl ? '' : 'no-image'}">
             ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="" width="${imageWidth}" height="${imageHeight}" loading="lazy" decoding="async" onerror="this.parentElement.classList.add('no-image');this.remove()">` : ''}
@@ -148,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const controller = new AbortController();
     searchAbort = controller;
     searchSuggestionLoading = true;
-    const params = new URLSearchParams({ q: query, page, per_page: 100, sort: 'newest' });
+    const params = new URLSearchParams({ q: query, page, per_page: 100, sort: 'relevance' });
     if (state.model) params.set('model', state.model);
     if (state.category) params.set('category', state.category);
     if (state.modelSlug) params.set('model_slug', state.modelSlug);
@@ -161,9 +194,14 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || t.loadError);
-      if (searchInput.value.trim() !== query) return;
+      if (controller.signal.aborted || searchAbort !== controller || searchInput.value.trim() !== query) return;
       const products = data.products || [];
       const pagination = data.pagination || {};
+      if (append && searchSuggestionOrderVersion !== pagination.order_version) {
+        hideSearchSuggestions();
+        return loadSearchSuggestions(query);
+      }
+      searchSuggestionOrderVersion = pagination.order_version;
       searchSuggestionQuery = query;
       searchSuggestionPage = Number(pagination.page || page);
       searchSuggestionLastPage = Number(pagination.last_page || 1);
@@ -171,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
       searchSuggestionProducts = append ? [...searchSuggestionProducts, ...products] : products;
       renderSearchSuggestions(searchSuggestionProducts, searchSuggestionTotal, append);
     } catch (error) {
-      if (error.name !== 'AbortError') hideSearchSuggestions();
+      if (searchAbort === controller && !controller.signal.aborted) hideSearchSuggestions();
     } finally {
       if (searchAbort === controller) searchSuggestionLoading = false;
     }
@@ -217,6 +255,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectedCategory && selectedModel) catalogTitle = `${selectedCategory} — ${selectedModel}`;
     else if (selectedCategory) catalogTitle = `${selectedCategory} — ${t.seoBase}`;
     else if (selectedModel) catalogTitle = `${t.seoBase} — ${selectedModel}`;
+    const modelLanding = window.partsModelLanding || null;
+    if (modelLanding) catalogTitle = modelLanding.heading;
 
     $('[data-page-title]').textContent = catalogTitle;
     $('[data-results-title]').textContent = selectedCategory || state.model || t.allProducts;
@@ -224,7 +264,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-empty]').hidden = state.products.length > 0;
     if (!state.products.length) $('[data-empty]').textContent = t.empty;
     const pageLabel = state.page > 1 ? `${t.pagePrefix} ${state.page}` : '';
-    document.title = [catalogTitle, pageLabel, t.seoSuffix].filter(Boolean).join(' — ');
+    document.title = [modelLanding?.title || catalogTitle, pageLabel, t.seoSuffix].filter(Boolean).join(' — ');
   }
 
   function paginationUrl(page) {
@@ -245,7 +285,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const pages = [...new Set([1, state.lastPage, state.page - 2, state.page - 1, state.page, state.page + 1, state.page + 2])]
+    const pages = [...new Set([1, state.lastPage, state.page - 50, state.page - 10,
+      state.page - 2, state.page - 1, state.page, state.page + 1, state.page + 2,
+      state.page + 10, state.page + 50])]
       .filter(page => page >= 1 && page <= state.lastPage)
       .sort((a, b) => a - b);
     let previous = null;
@@ -284,10 +326,17 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-sidebar-title]').textContent = state.model || t.catalog;
     $('[data-all-parts]').href = sectionUrl(state.modelSlug);
     $('[data-all-parts]').classList.toggle('active', state.category === '');
-    $('[data-categories]').innerHTML = state.categories.map(item => `
-      <a href="${sectionUrl(state.modelSlug, item.slug)}" class="parts-category ${state.category === item.value ? 'active' : ''}">
-        <span>${escapeHtml(item.label)}</span><b>${item.count}</b>
-      </a>`).join('');
+    if (state.category === '') $('[data-all-parts]').setAttribute('aria-current', 'page');
+    else $('[data-all-parts]').removeAttribute('aria-current');
+    const nodes = state.navigation || state.categories.map(item => ({
+      url: sectionUrl(state.modelSlug, item.slug), label: item.label, count: item.count,
+      depth: 0, active: state.category === item.value, ancestor: false, has_children: false
+    }));
+    $('[data-categories]').innerHTML = nodes.map(item => `<li>
+      <a href="${escapeHtml(item.url)}" class="parts-category parts-category-node${item.active ? ' active' : ''}${item.ancestor ? ' is-ancestor' : ''}${Number(item.count) === 0 ? ' is-unavailable' : ''}" style="--category-depth:${Math.max(0, Number(item.depth) || 0)}"${item.active ? ' aria-current="page"' : ''}>
+        <span class="parts-category-chevron" aria-hidden="true">${item.has_children ? (item.active || item.ancestor ? '⌄' : '›') : ''}</span>
+        <span class="parts-category-label">${escapeHtml(item.label)}${Number(item.count) === 0 ? `<small>${root.dataset.locale === 'ru' ? 'Нет в наличии' : 'Немає в наявності'}</small>` : ''}</span><b>${Number(item.count) || 0}</b>
+      </a></li>`).join('');
   }
 
   function renderProducts() {
@@ -299,23 +348,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const imageHeight = Number(product.thumbnail_height || 300);
       const image = imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)}" width="${imageWidth}" height="${imageHeight}" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async"${index === 0 ? ' fetchpriority="high"' : ''} onerror="this.closest('.part-image').classList.add('no-image');this.remove()">` : '';
       const productUrl = `${root.dataset.productBase}/${product.url_slug || product.id}/`;
-      const categoryPath = (product.category_breadcrumbs || []).length
-        ? product.category_breadcrumbs.map((breadcrumb, index) => {
-            const href = index === 0
-              ? sectionUrl(state.modelSlug, breadcrumb.slug)
-              : subcategoryUrl(state.modelSlug, breadcrumb.slug);
-            return `${index ? '<span aria-hidden="true">/</span> ' : ''}<a href="${href}">${escapeHtml(breadcrumb.label)}</a>`;
-          }).join(' ')
-        : escapeHtml(product.category_path);
       return `<article class="part-card ${isSold ? 'is-sold' : ''}">
         <a href="${productUrl}" class="part-image ${image ? '' : 'no-image'}">${image}<span>NIKOLACARS</span>${isSold ? `<b class="part-sold-badge">${escapeHtml(t.sold)}</b>` : ''}</a>
         <div class="part-card-body">
           <h3><a href="${productUrl}">${escapeHtml(product.name)}</a></h3>
-          <div class="part-codes">${escapeHtml([product.part_number, product.sku, product.vin].filter(Boolean).join(' · '))}</div>
-          <div class="part-category-path">${categoryPath}</div>
+          <div class="part-codes">${escapeHtml(product.display_part_number || product.part_number)}</div>
           <div class="part-purchase-row">
             <div class="part-purchase-info">
-              <div class="part-price">${priceLabel(product)}</div>
+              ${isSold ? '' : `<div class="part-price ${hasPrice(product) ? '' : 'part-price-on-request'}">${priceLabel(product)}</div>`}
               <div class="part-stock ${isSold ? 'is-sold' : ''}">${isSold ? escapeHtml(t.sold) : `${t.inStock}: ${product.quantity}`}</div>
             </div>
             ${hasPrice(product) && !isSold ? `<button type="button" class="add-cart ${inCart ? 'added' : ''}" data-add-cart="${product.id}" aria-label="${inCart ? t.inCart : t.toCart}" title="${inCart ? t.inCart : t.toCart}">
@@ -331,7 +371,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderCart() {
-    $('[data-cart-count]').textContent = cart.reduce((sum, item) => sum + item.quantity, 0);
+    $$('[data-cart-count]').forEach(element => {
+      element.textContent = cart.reduce((sum, item) => sum + item.quantity, 0);
+    });
+    window.dispatchEvent(new Event('nc:cart-updated'));
     $('[data-cart-empty]').hidden = cart.length > 0;
     $('[data-checkout]').hidden = cart.length === 0;
     $('[data-cart-lines]').innerHTML = cart.map(item => {
@@ -349,12 +392,10 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-cart-total]').textContent = money(cart.reduce((sum, item) => sum + item.price_uah * item.quantity, 0));
   }
 
-  function openCart() {
-    $('[data-cart-drawer]').classList.add('open');
-    $('[data-cart-drawer]').setAttribute('aria-hidden', 'false');
-    $('[data-overlay]').hidden = false;
-    document.body.classList.add('cart-open');
-  }
+  function openCart() { window.ncCartModal.open(); }
+  window.addEventListener('nc:cart-edited', () => { cart = window.ncCartStorage.read(); renderCart(); renderProducts(); });
+  window.addEventListener('nc:checkout', () => { openCheckout(); $('[name="client_first_name"]').focus(); });
+  function openCheckout() { location.href = root.dataset.locale === 'ru' ? '/ru/parts/checkout/' : '/parts/checkout/'; }
   function closeCart() {
     $('[data-cart-drawer]').classList.remove('open');
     $('[data-cart-drawer]').setAttribute('aria-hidden', 'true');
@@ -366,7 +407,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const add = event.target.closest('[data-add-cart]');
     if (add) {
       const product = state.products.find(item => item.id === Number(add.dataset.addCart));
-      if (product && hasPrice(product) && !cart.some(item => item.id === product.id)) cart.push({ ...product, available: product.quantity, quantity: 1 });
+      if (product && hasPrice(product) && !cart.some(item => item.id === product.id)) {
+        cart.push({ ...product, available: product.quantity, quantity: 1 });
+        window.ncAnalytics?.addToCart(product);
+      }
       saveCart(); openCart();
     }
     const minus = event.target.closest('[data-cart-minus]');
@@ -396,7 +440,10 @@ document.addEventListener('DOMContentLoaded', () => {
     history.replaceState(null, '', paginationUrl(1));
     loadCatalog();
   });
-  $('[data-more]').addEventListener('click', () => { state.page += 1; loadCatalog(true); });
+  $('[data-more]').addEventListener('click', () => loadCatalog(true));
+  $('[data-catalog-retry]')?.addEventListener('click', () => {
+    if (!catalogRequest) loadCatalog();
+  });
 
   searchInput.addEventListener('input', () => {
     if (searchInput.value === '') {
@@ -414,7 +461,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   searchSuggestions.addEventListener('scroll', () => {
     const nearBottom = searchSuggestions.scrollTop + searchSuggestions.clientHeight >= searchSuggestions.scrollHeight - 100;
-    if (!nearBottom || searchSuggestionLoading || searchSuggestionPage >= searchSuggestionLastPage) return;
+    if (searchSuggestions.hidden || !nearBottom || searchSuggestionLoading || searchSuggestionPage >= searchSuggestionLastPage) return;
     if (searchInput.value.trim() !== searchSuggestionQuery) return;
     loadSearchSuggestions(searchSuggestionQuery, searchSuggestionPage + 1, true);
   });
@@ -423,53 +470,14 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-np-fields]').hidden = input.form.delivery_method.value !== 'nova_poshta';
   }));
 
-  async function suggestions(url, params, container, select) {
-    const response = await fetch(`${url}?${new URLSearchParams(params)}`, { headers: { Accept: 'application/json' } });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Directory error');
-    container.innerHTML = data.map(item => `<button type="button" data-ref="${escapeHtml(item.ref)}" data-description="${escapeHtml(item.description)}">${escapeHtml(item.description)}</button>`).join('');
-    $$('button', container).forEach(button => button.addEventListener('click', () => { select(button.dataset.ref, button.dataset.description); container.innerHTML = ''; }));
-  }
-
-  const cityInput = $('input[name="nova_poshta_city"]');
-  const warehouseInput = $('input[name="nova_poshta_warehouse"]');
-  cityInput.addEventListener('input', () => {
-    cityInput.form.nova_poshta_city_ref.value = ''; warehouseInput.value = ''; warehouseInput.form.nova_poshta_warehouse_ref.value = ''; warehouseInput.disabled = true;
-    clearTimeout(cityTimer); if (cityInput.value.trim().length < 2) return;
-    cityTimer = setTimeout(() => suggestions(root.dataset.citiesUrl, { query: cityInput.value.trim() }, $('[data-city-suggestions]'), (ref, description) => {
-      cityInput.value = description; cityInput.form.nova_poshta_city_ref.value = ref; warehouseInput.disabled = false; warehouseInput.focus();
-    }).catch(() => {}), 300);
-  });
-  warehouseInput.addEventListener('input', () => {
-    warehouseInput.form.nova_poshta_warehouse_ref.value = ''; clearTimeout(warehouseTimer);
-    const cityRef = warehouseInput.form.nova_poshta_city_ref.value; if (!cityRef || warehouseInput.value.trim().length < 1) return;
-    warehouseTimer = setTimeout(() => suggestions(root.dataset.warehousesUrl, { city_ref: cityRef, query: warehouseInput.value.trim() }, $('[data-warehouse-suggestions]'), (ref, description) => {
-      warehouseInput.value = description; warehouseInput.form.nova_poshta_warehouse_ref.value = ref;
-    }).catch(() => {}), 300);
+  window.ncBindPartsOrder({
+    root, t,
+    readCart: () => cart,
+    clearCart: () => { cart = []; saveCart(); },
+    requireItems: false,
+    onReset: closeCart,
   });
 
-  $('[data-order-form]').addEventListener('submit', async event => {
-    event.preventDefault();
-    const form = event.currentTarget; const errorBox = $('[data-order-error]'); errorBox.hidden = true;
-    if (!form.reportValidity()) return;
-    if (form.delivery_method.value === 'nova_poshta' && (!form.nova_poshta_city_ref.value || !form.nova_poshta_warehouse_ref.value)) {
-      errorBox.textContent = t.required; errorBox.hidden = false; return;
-    }
-    const submit = $('.checkout-submit', form); submit.disabled = true;
-    const data = Object.fromEntries(new FormData(form).entries());
-    data.request_id = crypto.randomUUID();
-    data.items = cart.map(item => ({ product_id: item.id, quantity: item.quantity }));
-    try {
-      const response = await fetch(root.dataset.orderUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content }, body: JSON.stringify(data) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || Object.values(result.errors || {}).flat()[0] || t.orderError);
-      cart = []; saveCart(); form.reset(); closeCart();
-      $('[data-success-text]').textContent = t.success.replace(':number', result.number); $('[data-success]').hidden = false;
-    } catch (error) { errorBox.textContent = error.message || t.orderError; errorBox.hidden = false; }
-    finally { submit.disabled = false; }
-  });
-
-  cart = cart.filter(item => item && Number.isInteger(item.id));
   $('[data-filter-form] input[name="q"]').value = state.q;
   if ($(`[data-sort] option[value="${CSS.escape(state.sort)}"]`)) {
     $('[data-sort]').value = state.sort;
@@ -477,5 +485,6 @@ document.addEventListener('DOMContentLoaded', () => {
   renderCart();
   if (window.initialPartsCatalog) applyCatalog(window.initialPartsCatalog);
   else loadCatalog();
-  if (initialParams.get('cart') === 'open') openCart();
+  if (location.hash === '#cart') openCart();
+  if (initialParams.get('checkout') === 'open') openCheckout();
 });

@@ -26,7 +26,7 @@
   };
   $subcategoryUrl = static function (string $model = '', string $categoryPath = '') use ($catalogBase): string {
     if ($categoryPath === '') return $model !== '' ? $catalogBase.'/'.$model.'/' : $catalogBase.'/';
-    $categoryPath = str_replace('--', '/', $categoryPath);
+    $categoryPath = \App\Services\CatalogPath::preferred($categoryPath, $model);
     return $model !== ''
       ? $catalogBase.'/'.$model.'/'.$categoryPath.'/'
       : $catalogBase.'/'.$categoryPath.'/';
@@ -48,7 +48,9 @@
       : $sectionUrl($selectedModelSlug, $categorySlug);
     return $page > 1 ? $url.'?page='.$page : $url;
   };
-  $pageNumbers = collect([1, $lastPage, $currentPage - 2, $currentPage - 1, $currentPage, $currentPage + 1, $currentPage + 2])
+  $pageNumbers = collect([1, $lastPage, $currentPage - 50, $currentPage - 10,
+    $currentPage - 2, $currentPage - 1, $currentPage, $currentPage + 1, $currentPage + 2,
+    $currentPage + 10, $currentPage + 50])
     ->filter(fn (int $page): bool => $page >= 1 && $page <= $lastPage)
     ->unique()
     ->sort()
@@ -69,7 +71,6 @@
     <div class="parts-title-row">
       <div class="parts-title-copy">
         <h1 data-page-title>{{ $catalogTitle }}</h1>
-        <p data-current-context>{{ $isRu ? 'Оригинальные запчасти со склада NikolaCars' : 'Оригінальні запчастини зі складу NikolaCars' }}</p>
       </div>
       <form class="parts-toolbar parts-title-search" id="partsFilterForm" data-filter-form role="search">
         <div class="parts-search-field">
@@ -106,12 +107,8 @@
     <div class="parts-layout">
       <aside class="parts-sidebar">
         <div class="parts-sidebar-title" data-sidebar-title>{{ $selectedModel ?: ($isRu ? 'Все запчасти' : 'Усі запчастини') }}</div>
-        <a href="{{ $sectionUrl($selectedModelSlug) }}" class="parts-category {{ $selectedCategory === '' ? 'active' : '' }}" data-all-parts><span>{{ $isRu ? 'Все запчасти модели' : 'Усі запчастини моделі' }}</span><b data-model-total>{{ collect($categories)->sum('count') }}</b></a>
-        <div data-categories>
-          @foreach($categories as $category)
-            <a href="{{ $sectionUrl($selectedModelSlug, $category['slug']) }}" class="parts-category {{ $selectedCategory === $category['value'] ? 'active' : '' }}"><span>{{ $category['label'] }}</span><b>{{ $category['count'] }}</b></a>
-          @endforeach
-        </div>
+        <a href="{{ $sectionUrl($selectedModelSlug) }}" class="parts-category {{ $selectedCategory === '' ? 'active' : '' }}" data-all-parts @if($selectedCategory === '') aria-current="page" @endif><span>{{ $selectedModelSlug !== '' ? ($isRu ? 'Все запчасти модели' : 'Усі запчастини моделі') : ($isRu ? 'Все запчасти' : 'Усі запчастини') }}</span><b data-model-total>{{ collect($categories)->sum('count') }}</b></a>
+        @include('parts._catalog_navigation')
       </aside>
 
       <section class="parts-results">
@@ -148,18 +145,19 @@
               </a>
               <div class="part-card-body">
                 <h3><a href="{{ $productUrl }}">{{ $product['name'] }}</a></h3>
-                <div class="part-codes">{{ collect([$product['part_number'] ?? null, $product['sku'] ?? null, $product['vin'] ?? null])->filter()->implode(' · ') }}</div>
-                <div class="part-category-path">
-                  @forelse(($product['category_breadcrumbs'] ?? []) as $breadcrumb)
-                    @if(!$loop->first) <span aria-hidden="true">/</span> @endif
-                    <a href="{{ $loop->first ? $sectionUrl($selectedModelSlug, $breadcrumb['slug']) : $subcategoryUrl($selectedModelSlug, $breadcrumb['slug']) }}">{{ $breadcrumb['label'] }}</a>
-                  @empty
-                    {{ $product['category_path'] }}
-                  @endforelse
-                </div>
+                <div class="part-codes">{{ $product['display_part_number'] ?? $product['part_number'] ?? '' }}</div>
                 <div class="part-purchase-row">
                   <div class="part-purchase-info">
-                    <div class="part-price">{{ $hasPrice ? number_format((float) $product['price_uah'], 0, '.', ' ').' грн' : ($isRu ? 'Цену уточняйте' : 'Ціну уточнюйте') }}</div>
+                    @if(!$isSold)
+                      <div class="part-price{{ $hasPrice ? '' : ' part-price-on-request' }}">
+                        @if($hasPrice)
+                          {{ number_format((float) $product['price_uah'], 0, '.', ' ') }} грн
+                        @else
+                          <strong>{{ $isRu ? 'Цену уточняйте по телефону' : 'Ціну уточнюйте за телефоном' }}</strong>
+                          <span><a href="tel:+380501753084">(050) 175 30 84</a></span>
+                        @endif
+                      </div>
+                    @endif
                     <div class="part-stock{{ $isSold ? ' is-sold' : '' }}">{{ $isSold ? 'Продано' : (($isRu ? 'В наличии' : 'В наявності').': '.$product['quantity']) }}</div>
                   </div>
                   @if($hasPrice && !$isSold)<button type="button" class="add-cart" data-add-cart="{{ $product['id'] }}"
@@ -175,6 +173,7 @@
           @endforeach
         </div>
         <div class="parts-empty" data-empty @if(count($products)) hidden @endif>{{ $isRu ? 'По выбранным фильтрам запчастей не найдено.' : 'За вибраними фільтрами запчастин не знайдено.' }}</div>
+        <button type="button" class="parts-more" data-catalog-retry hidden>{{ $isRu ? 'Повторить загрузку' : 'Повторити завантаження' }}</button>
         <button type="button" class="parts-more" data-more @if(($pagination['page'] ?? 1) >= ($pagination['last_page'] ?? 1)) hidden @endif>{{ $isRu ? 'Показать ещё' : 'Показати ще' }}</button>
         <nav class="parts-pagination" data-pagination aria-label="{{ $isRu ? 'Страницы каталога' : 'Сторінки каталогу' }}" @if($lastPage <= 1) hidden @endif>
           @if($currentPage > 1)<a href="{{ $pageUrl($currentPage - 1) }}" rel="prev">← {{ $isRu ? 'Назад' : 'Назад' }}</a>@endif
@@ -232,6 +231,7 @@
     <div class="order-success-icon">✓</div>
     <h2>{{ $isRu ? 'Заказ оформлен' : 'Замовлення оформлено' }}</h2>
     <p data-success-text></p>
+    <p data-success-after-hours hidden>{{ $isRu ? 'Заказ создан в нерабочее время. Мы обработаем его в ближайшее рабочее время. График работы: пн–пт, 10:00–18:00.' : 'Замовлення створено в неробочий час. Ми опрацюємо його в найближчий робочий час. Графік роботи: пн–пт, 10:00–18:00.' }}</p>
     <button type="button" data-success-close>{{ $isRu ? 'Вернуться в каталог' : 'Повернутися до каталогу' }}</button>
   </div>
 </div>
@@ -248,6 +248,8 @@
     'sold' => 'Продано',
     'toCart' => $isRu ? 'В корзину' : 'У кошик',
     'priceOnRequest' => $isRu ? 'Цену уточняйте' : 'Ціну уточнюйте',
+    'byPhone' => $isRu ? 'по телефону' : 'за телефоном',
+    'pricePhone' => '(050) 175 30 84',
     'inCart' => $isRu ? 'В корзине' : 'У кошику',
     'empty' => $isRu ? 'По выбранным фильтрам запчастей не найдено.' : 'За вибраними фільтрами запчастин не знайдено.',
     'loadError' => $isRu ? 'Не удалось загрузить каталог. Попробуйте ещё раз.' : 'Не вдалося завантажити каталог. Спробуйте ще раз.',
@@ -264,6 +266,9 @@
 <script>
 window.partsI18n = @json($partsI18n);
 window.initialPartsCatalog = @json($initialCatalog);
+window.partsPreferredCategoryPaths = @json(\App\Services\CatalogPath::preferredPaths());
+window.partsModelLanding = @json($catalogLanding ?? $modelLanding ?? null);
 </script>
-<script src="{{ asset('assets/js/parts.js') }}?v=25" defer></script>
+<script src="{{ asset('assets/js/parts-order.js') }}?v=2" defer></script>
+<script src="{{ asset('assets/js/parts.js') }}?v=order-form-v1" defer></script>
 @endpush

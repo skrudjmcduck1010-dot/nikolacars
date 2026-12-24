@@ -11,6 +11,10 @@
     RewriteCond %{HTTP_HOST} ^www\.nikolacars\.kiev\.ua$ [NC]
     RewriteRule ^ https://nikolacars.kiev.ua%{REQUEST_URI} [L,R=301]
 
+    # The retired car-service URL has a direct replacement, not the homepage.
+    RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+    RewriteRule ^services/car-service/?$ /services/tesla-service/ [L,R=301]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
