@@ -26,187 +26,95 @@
 
 <section class="hero">
   <div class="hero-wrap">
-    <div class="hero-slider" id="heroSlider" aria-label="Hero slider">
-      <button class="hero-arrow prev" type="button" aria-label="Previous slide">‹</button>
-      <button class="hero-arrow next" type="button" aria-label="Next slide">›</button>
+    @php
+      $serviceTitle = $isRu
+        ? 'Сервис Tesla в Киеве — диагностика и ремонт'
+        : 'Сервіс Tesla у Києві — діагностика та ремонт';
+    @endphp
+    <div class="hero-slider">
+      <div class="hero-slide" data-service="service">
+        <picture class="hero-picture">
+          <img class="hero-media"
+               src="{{ asset('images/hero/service.webp') }}"
+               fetchpriority="high"
+               loading="eager"
+               width="1536"
+               height="1024"
+               decoding="sync"
+               alt=""
+               aria-hidden="true">
+        </picture>
+        <div class="hero-inner">
+          <div class="hero-content">
 
-      <div class="hero-track">
-        @php
-          $slides = $isRu ? [
-            [
-              'image' => 'images/hero/import.webp',
-              'service' => 'import',
-              'title' => 'Пригон Tesla из США под ключ',
-              'subtitle' => 'Поиск, покупка, доставка, растаможка и подготовка Tesla из Америки',
-            ],
-            [
-              'image' => 'images/hero/service.webp',
-              'service' => 'service',
-              'title' => 'Сервис Tesla в Киеве — диагностика и ремонт',
-              'subtitle' => 'СТО Tesla в Киеве — диагностика, ТО и ремонт',
-            ],
-            [
-              'image' => 'images/hero/firmware.webp',
-              'service' => 'fw',
-              'title' => 'Прошивка и обновление Tesla',
-              'subtitle' => 'Активация функций, обновление ПО и настройка электроники',
-            ],
-            [
-              'image' => 'images/hero/cert.webp',
-              'service' => 'cert',
-              'title' => 'Восстановление сертификатов Tesla',
-              'subtitle' => 'Возврат Tesla App, обновлений и полного функционала автомобиля',
-            ],
-          ] : [
-            [
-              'image' => 'images/hero/import.webp',
-              'service' => 'import',
-              'title' => 'Пригін Tesla із США під ключ',
-              'subtitle' => 'Пошук, купівля, доставка, розмитнення та відновлення Tesla з Америки',
-            ],
-            [
-              'image' => 'images/hero/service.webp',
-              'service' => 'service',
-              'title' => 'Сервіс Tesla у Києві — діагностика та ремонт',
-              'subtitle' => 'СТО Tesla у Києві — діагностика, техобслуговування та ремонт',
-            ],
-            [
-              'image' => 'images/hero/firmware.webp',
-              'service' => 'fw',
-              'title' => 'Прошивка та оновлення Tesla',
-              'subtitle' => 'Активація функцій, оновлення ПЗ та налаштування електроніки',
-            ],
-            [
-              'image' => 'images/hero/cert.webp',
-              'service' => 'cert',
-              'title' => 'Відновлення сертифікатів Tesla',
-              'subtitle' => 'Повернення Tesla App, оновлень та повного функціоналу авто',
-            ],
-          ];
-          // Service leads the home page; import retains its slide and dedicated URL.
-          $slides = [$slides[1], $slides[0], $slides[2], $slides[3]];
-        @endphp
-
-        @foreach($slides as $index => $slide)
-          @php
-            $callFormId = 'callForm_'.$index;
-            $phoneInputId = 'phoneInput_'.$index;
-          @endphp
-
-          <div class="hero-slide"
-               data-index="{{ $index }}"
-               data-service="{{ $slide['service'] }}">
-
-            @if($index === 0)
-              <picture class="hero-picture">
-                <img class="hero-media"
-                     src="{{ asset($slide['image']) }}"
-                     fetchpriority="high"
-                     loading="eager"
-                     width="1536"
-                     height="1024"
-                     decoding="sync"
-                     alt=""
-                     aria-hidden="true">
-              </picture>
-            @else
-              <img class="hero-media"
-                   data-src="{{ asset($slide['image']) }}"
-                   loading="lazy"
-                   width="1536"
-                   height="1024"
-                   decoding="async"
-                   alt=""
-                   aria-hidden="true">
-            @endif
-
-            <div class="hero-inner">
-              <div class="hero-content">
-
-                <div>
-                  @if($index === 0)
-                    <h1 class="hero-title">{{ $slide['title'] }}</h1>
-                  @else
-                    <h2 class="hero-title">{{ $slide['title'] }}</h2>
-                  @endif
-                  <div class="hero-subtitle">{{ $slide['subtitle'] }}</div>
-                  @if($index === 0)
-                    <div class="home-hero-links">
-                      <a href="{{ $isRu ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}">{{ $isRu ? 'Услуги СТО Tesla' : 'Послуги СТО Tesla' }}</a>
-                      <a href="{{ $isRu ? '/ru/services/prigon-tesla-usa/' : '/services/prigon-tesla-usa/' }}">{{ $isRu ? 'Пригон Tesla из США' : 'Пригін Tesla із США' }}</a>
-                    </div>
-                  @endif
-                </div>
-
-                {{-- FORM (как на prigon-usa) --}}
-                <form class="call-form"
-      id="{{ $callFormId }}"
-      action="{{ route('lead.callback') }}"
-      method="post"
-      novalidate
-      data-call-form="1">
-  @csrf
-
-  <input type="hidden" name="source_page" value="home">
-  <input type="hidden" name="slide_title" value="{{ $slide['title'] }}">
-
-
-                  <div class="call-form-title">{{ $isRu ? 'ЗАКАЗАТЬ ЗВОНОК' : 'ЗАМОВИТИ ДЗВІНОК' }}</div>
-                  <div class="call-form-desc">
-                    {{ $isRu
-                      ? 'Оставьте свои контактные данные — наш менеджер свяжется с вами и ответит на все вопросы.'
-                      : "Залиште свої контактні дані, після чого наш менеджер зв'яжеться з Вами і відповість на всі запитання."
-                    }}
-                  </div>
-
-                  <div class="call-form-grid">
-                    <input class="call-input"
-                           type="text"
-                           name="name"
-                           placeholder="{{ $isRu ? 'Ваше имя*' : "Ваше ім'я*" }}"
-                           required>
-
-                    <div class="phone-field">
-                      <span class="phone-prefix">+380</span>
-                      <input
-                        class="call-input phone-input"
-                        type="tel"
-                        name="phone_digits"
-                        id="{{ $phoneInputId }}"
-                        maxlength="9"
-                        inputmode="numeric"
-                        placeholder="XXXXXXXXX"
-                        required
-                        autocomplete="tel"
-                      >
-                    </div>
-
-                    <textarea class="call-textarea"
-                              name="details"
-                              rows="5"
-                              placeholder="{{ $isRu ? 'Детали запроса' : 'Деталі запиту' }}"></textarea>
-
-                    <button class="call-submit" type="submit">{{ $isRu ? 'Перезвонить' : 'Передзвонити' }}</button>
-                  </div>
-
-                  <div class="call-success"
-                       data-call-success
-                       data-default-message="{{ $isRu ? 'Спасибо! Мы перезвоним вам в течение нескольких минут' : 'Дякуємо, ми Вам передзвонимо через декілька хвилин' }}">
-                    {{ $isRu ? 'Спасибо! Мы перезвоним вам в течение нескольких минут' : 'Дякуємо, ми Вам передзвонимо через декілька хвилин' }}
-                  </div>
-                </form>
-
+            <div>
+              <h1 class="hero-title">{{ $serviceTitle }}</h1>
+              <div class="hero-subtitle">{{ $isRu ? 'СТО Tesla в Киеве — диагностика, ТО и ремонт' : 'СТО Tesla у Києві — діагностика, техобслуговування та ремонт' }}</div>
+              <div class="home-hero-links">
+                <a href="{{ $isRu ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}">{{ $isRu ? 'Услуги СТО Tesla' : 'Послуги СТО Tesla' }}</a>
               </div>
             </div>
-          </div>
-        @endforeach
-      </div>
 
-      <div class="hero-dots" aria-label="Slider dots">
-        <button class="hero-dot active" type="button" data-dot="0" aria-label="Slide 1"></button>
-        <button class="hero-dot" type="button" data-dot="1" aria-label="Slide 2"></button>
-        <button class="hero-dot" type="button" data-dot="2" aria-label="Slide 3"></button>
-        <button class="hero-dot" type="button" data-dot="3" aria-label="Slide 4"></button>
+            {{-- FORM (как на prigon-usa) --}}
+            <form class="call-form"
+                  id="callForm_0"
+                  action="{{ route('lead.callback') }}"
+                  method="post"
+                  novalidate
+                  data-call-form="1">
+              @csrf
+
+              <input type="hidden" name="source_page" value="home">
+              <input type="hidden" name="slide_title" value="{{ $serviceTitle }}">
+
+
+              <div class="call-form-title">{{ $isRu ? 'ЗАКАЗАТЬ ЗВОНОК' : 'ЗАМОВИТИ ДЗВІНОК' }}</div>
+              <div class="call-form-desc">
+                {{ $isRu
+                  ? 'Оставьте свои контактные данные — наш менеджер свяжется с вами и ответит на все вопросы.'
+                  : "Залиште свої контактні дані, після чого наш менеджер зв'яжеться з Вами і відповість на всі запитання."
+                }}
+              </div>
+
+              <div class="call-form-grid">
+                <input class="call-input"
+                       type="text"
+                       name="name"
+                       placeholder="{{ $isRu ? 'Ваше имя*' : "Ваше ім'я*" }}"
+                       required>
+
+                <div class="phone-field">
+                  <span class="phone-prefix">+380</span>
+                  <input
+                    class="call-input phone-input"
+                    type="tel"
+                    name="phone_digits"
+                    id="phoneInput_0"
+                    maxlength="9"
+                    inputmode="numeric"
+                    placeholder="XXXXXXXXX"
+                    required
+                    autocomplete="tel"
+                  >
+                </div>
+
+                <textarea class="call-textarea"
+                          name="details"
+                          rows="5"
+                          placeholder="{{ $isRu ? 'Детали запроса' : 'Деталі запиту' }}"></textarea>
+
+                <button class="call-submit" type="submit">{{ $isRu ? 'Перезвонить' : 'Передзвонити' }}</button>
+              </div>
+
+              <div class="call-success"
+                   data-call-success
+                   data-default-message="{{ $isRu ? 'Спасибо! Мы перезвоним вам в течение нескольких минут' : 'Дякуємо, ми Вам передзвонимо через декілька хвилин' }}">
+                {{ $isRu ? 'Спасибо! Мы перезвоним вам в течение нескольких минут' : 'Дякуємо, ми Вам передзвонимо через декілька хвилин' }}
+              </div>
+            </form>
+
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -567,7 +475,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ====== PHONE validation (UA mobile) ======
   const uaPhoneRegex = /^\+380(39|50|63|66|67|68|73|77|91|92|93|94|95|96|97|98|99)\d{7}$/;
 
-  // ====== Bind each call form (one per slide) ======
+  // ====== Bind the service callback form ======
   document.querySelectorAll('form.call-form[data-call-form="1"]').forEach(form => {
     const submitBtn = form.querySelector('.call-submit');
     const successMessage = form.querySelector('[data-call-success]');
