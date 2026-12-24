@@ -138,6 +138,9 @@ final class CatalogPages
             $missingParent = $data['parent'] ?? null;
             abort(404);
         }
+        if ($page === 1 && !array_filter(array_diff_key($query, array_flip(['locale', 'page', 'per_page', 'sort'])))) {
+            PartsMenu::remember($query['locale'] ?? 'uk', $data);
+        }
         if ($grouped) {
             $data['products'] = array_slice($data['products'], (($page - 1) % self::PAGES) * self::SIZE, self::SIZE);
             $data['pagination'] = array_replace($data['pagination'], [

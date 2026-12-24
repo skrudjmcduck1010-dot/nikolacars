@@ -63,7 +63,7 @@
             <form class="call-form" id="callForm" action="{{ route('lead.callback') }}" method="post" novalidate>
               @csrf
 
-              <div class="call-form-title">{{ $isRu ? 'ЗАКАЗАТЬ ЗВОНОК' : 'ЗАМОВИТИ ДЗВІНОК' }}</div>
+              <div class="call-form-title">{{ $isRu ? 'ЗАПИСЬ НА ТО' : 'ЗАПИС НА ТО' }}</div>
               <div class="call-form-desc">{{ $landing['hint'] }}</div>
 
               <div class="call-form-grid">
@@ -105,7 +105,7 @@
     <div class="service-article-card">
       <div class="service-article-kicker">NikolaCars</div>
 
-      <h2 class="service-article-h1">{{ $isRu ? 'Об услуге' : 'Про послугу' }}</h2>
+      <h2 class="service-article-h1">{{ $isRu ? 'Как подготовиться к ТО' : 'Як підготуватися до ТО' }}</h2>
       <div class="service-article-lines"><span></span><span></span></div>
       <div class="service-article-text">
         {!! $landing['html'] !!}

@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
   <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
   <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
+  @include('partials.footer-styles')
 </head>
 
 <body>
@@ -67,10 +68,6 @@
       'reviews' => 'Відгуки',
       'news' => 'Новини',
       'contacts' => 'Контакти',
-      'srv1' => 'Пригін Tesla із США',
-      'srv2' => 'Обслуговування автомобілів Tesla',
-      'srv3' => 'Відновлення сертифікатів Tesla',
-      'srv4' => 'Прошивка авто',
     ],
     'ru' => [
       'home' => 'Главная',
@@ -79,10 +76,6 @@
       'reviews' => 'Отзывы',
       'news' => 'Новости',
       'contacts' => 'Контакты',
-      'srv1' => 'Пригон Tesla из США',
-      'srv2' => 'Обслуживание автомобилей Tesla',
-      'srv3' => 'Восстановление сертификатов Tesla',
-      'srv4' => 'Прошивка авто',
     ],
   ];
 
@@ -195,11 +188,8 @@
           {{ $L['services'] }} <span class="chev">▾</span>
         </a>
 
-        <div class="dropdown-menu">
-          <a href="{{ $loc === 'ru' ? '/ru/services/prigon-tesla-usa/' : '/services/prigon-tesla-usa/' }}">{{ $L['srv1'] }}</a>
-          <a href="{{ $loc === 'ru' ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}">{{ $L['srv2'] }}</a>
-          <a href="{{ $loc === 'ru' ? '/ru/services/vidnovlennya-sertyfikativ-tesla/' : '/services/vidnovlennya-sertyfikativ-tesla/' }}">{{ $L['srv3'] }}</a>
-          <a href="{{ $loc === 'ru' ? '/ru/services/firmware-auto/' : '/services/firmware-auto/' }}">{{ $L['srv4'] }}</a>
+        <div class="dropdown-menu" style="max-height:65vh;overflow-y:auto">
+          @include('partials.service-links')
         </div>
       </div>
 

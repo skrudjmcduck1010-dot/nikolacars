@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261222-check-part">
   <link rel="stylesheet" href="{{ asset('assets/css/parts-contact.css') }}?v=20261031-online-hours-1">
   <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
+  @include('partials.footer-styles')
 </head>
 <body class="parts-page">
 @php
@@ -73,11 +74,8 @@
       <a href="{{ $home }}">{{ $isRu ? 'Главная' : 'Головна' }}</a>
       <div class="dropdown">
         <a class="dropdown-toggle" href="{{ $isRu ? '/ru/services/' : '/services/' }}" data-dd-toggle>{{ $isRu ? 'Услуги' : 'Послуги' }} <span class="chev">▾</span></a>
-        <div class="dropdown-menu">
-          <a href="{{ $isRu ? '/ru/services/prigon-tesla-usa/' : '/services/prigon-tesla-usa/' }}">{{ $isRu ? 'Пригон Tesla из США' : 'Пригін Tesla із США' }}</a>
-          <a href="{{ $isRu ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}">{{ $isRu ? 'Обслуживание автомобилей Tesla' : 'Обслуговування автомобілів Tesla' }}</a>
-          <a href="{{ $isRu ? '/ru/services/vidnovlennya-sertyfikativ-tesla/' : '/services/vidnovlennya-sertyfikativ-tesla/' }}">{{ $isRu ? 'Восстановление сертификатов Tesla' : 'Відновлення сертифікатів Tesla' }}</a>
-          <a href="{{ $isRu ? '/ru/services/firmware-auto/' : '/services/firmware-auto/' }}">{{ $isRu ? 'Прошивка авто' : 'Прошивка авто' }}</a>
+        <div class="dropdown-menu" style="max-height:65vh;overflow-y:auto">
+          @include('partials.service-links')
         </div>
       </div>
       @include('partials.parts-dropdown', ['locale' => $loc, 'active' => true])
@@ -91,6 +89,7 @@
 
   @include('partials.cart-modal')
   @yield('content')
+  @include('partials.footer')
   @stack('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {

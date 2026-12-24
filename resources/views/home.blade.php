@@ -7,8 +7,32 @@
 @push('head')
   <link rel="preload" as="image" type="image/webp" href="{{ asset('images/hero/service.webp') }}" fetchpriority="high">
   <style>
+    @media (min-width: 981px) {
+      .hero .hero-slider { height: auto; }
+      .hero .hero-inner {
+        min-height: min(1080px, calc(90vh - 227px));
+        padding: 12px 0;
+      }
+    }
+    @media (min-width: 981px) and (max-height: 819px), (min-width: 981px) and (min-aspect-ratio: 11/5) {
+      .hero .call-form { padding-block: 18px; }
+      .hero .hero-title { margin-top: 0; }
+      .hero .hero-subtitle { margin-top: 32px; }
+    }
     .home-hero-links{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:24px}.home-hero-links a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:4px}.home-hero-links a:focus-visible{outline:2px solid #fff;outline-offset:4px}
     .featured-parts{padding:72px 0;background:#f3f3f3}.featured-parts-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:28px}.featured-parts-kicker{color:#999;font-size:16px;margin-bottom:8px}.featured-parts-title{margin:0;color:#111;font-size:42px;line-height:1.05;font-weight:900;text-transform:uppercase}.featured-parts-all{color:#d62828;font-weight:800;text-decoration:none}.featured-parts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.featured-part{display:flex;min-width:0;flex-direction:column;overflow:hidden;border-radius:14px;background:#fff;color:#111;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.07);transition:transform .2s ease,box-shadow .2s ease}.featured-part:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.12)}.featured-part-image{aspect-ratio:1.35;background:#e7e7e7;overflow:hidden}.featured-part-image img{display:block;width:100%;height:100%;object-fit:cover}.featured-part-body{display:flex;flex:1;flex-direction:column;padding:16px}.featured-part-model{color:#999;font-size:12px}.featured-part-name{margin:7px 0 14px;font-size:16px;line-height:1.3;font-weight:800}.featured-part-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto}.featured-part-code{color:#777;font-size:12px}.featured-part-price{white-space:nowrap;color:#d62828;font-size:18px;font-weight:900}@media(max-width:1000px){.featured-parts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.featured-parts{padding:50px 0}.featured-parts-head{align-items:flex-start;flex-direction:column}.featured-parts-title{font-size:30px}.featured-parts-grid{grid-template-columns:1fr 1fr;gap:10px}.featured-part-body{padding:12px}.featured-part-name{font-size:14px}.featured-part-meta{align-items:flex-start;flex-direction:column;gap:5px}.featured-part-price{font-size:16px}}
+    section.services { padding-top: 32px; }
+    .services .services-head { margin-bottom: 14px; }
+    .services .services-kicker { margin-bottom: 4px; }
+    .services .services-lines { margin-top: 10px; }
+    .services .service-card { padding: 22px 20px; min-height: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+    .services .service-icon { margin-bottom: 12px; }
+    .services .service-title { margin-bottom: 10px; }
+    .services .service-text { line-height: 1.4; margin-bottom: 16px; }
+    .services .service-more { margin-top: auto; }
+    #callForm_0 { scroll-margin-top: 110px; }
+    .service-final-content a.home-booking { display: block; width: fit-content; margin-inline: auto; text-align: center; padding: 14px 24px; border-radius: 10px; background: #bd352e; color: white; font-weight: 800; text-decoration: none; }
+    .service-final-content a.home-booking:hover, .service-final-content a.home-booking:focus-visible { background: #982820; }
   </style>
 @endpush
 
@@ -51,13 +75,13 @@
               <h1 class="hero-title">{{ $serviceTitle }}</h1>
               <div class="hero-subtitle">{{ $isRu ? 'СТО Tesla в Киеве — диагностика, ТО и ремонт' : 'СТО Tesla у Києві — діагностика, техобслуговування та ремонт' }}</div>
               <div class="home-hero-links">
-                <a href="{{ $isRu ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}">{{ $isRu ? 'Услуги СТО Tesla' : 'Послуги СТО Tesla' }}</a>
+                <a href="{{ $isRu ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}">{{ $isRu ? 'Техническое обслуживание Tesla' : 'Технічне обслуговування Tesla' }}</a>
               </div>
             </div>
 
             {{-- FORM (как на prigon-usa) --}}
             <form class="call-form"
-                  id="callForm_0"
+                  id="callForm_0" tabindex="-1"
                   action="{{ route('lead.callback') }}"
                   method="post"
                   novalidate
@@ -121,7 +145,7 @@
 </section>
 
 {{-- дальше твой код без изменений --}}
-<section class="about">
+<section class="about" id="about">
   <div class="container about-inner">
     <div class="about-left">
       <div class="about-kicker">{{ $isRu ? 'Идем в ногу со временем' : 'Йдемо в ногу з часом' }}</div>
@@ -204,11 +228,11 @@
 
       <a href="{{ $isRu ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}" class="service-card">
         <div class="service-icon">🛠️</div>
-        <div class="service-title">{{ $isRu ? 'ОБСЛУЖИВАНИЕ TESLA' : 'ОБСЛУГОВУВАННЯ АВТО' }}</div>
+        <div class="service-title">{{ $isRu ? 'ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ TESLA' : 'ТЕХНІЧНЕ ОБСЛУГОВУВАННЯ TESLA' }}</div>
         <div class="service-text">
           {{ $isRu
-            ? 'Электромобили требуют минимального объёма работ для поддержания идеального состояния.'
-            : 'Електричні автомобілі потребують меншого обсягу робіт для підтримання гарного стану.'
+            ? 'Проверка тормозов, шин и подвески, замена фильтров.'
+            : 'Перевірка гальм, шин і підвіски, заміна фільтрів.'
           }}
         </div>
         <div class="service-more">{{ $isRu ? 'Читать далее' : 'Читати далі' }}</div>
@@ -410,29 +434,20 @@
 <section class="service-final">
   <div class="container">
     <div class="service-final-content">
-      <h2>
-        {{ $isRu
-          ? 'Сервис Tesla в Киеве — профессиональное СТО Tesla от NikolaCars'
-          : 'Сервіс Tesla в Києві — професійне СТО Tesla від NikolaCars'
-        }}
-      </h2>
+      <h2>{{ $isRu ? 'Ремонт электромобилей Тесла в Киеве' : 'Ремонт електромобілів Тесла у Києві' }}</h2>
+      @if($isRu)
+        <p>В сервис Тесла на Коллекторной, 30 можно обратиться, даже если вы не знаете, какой узел требует ремонта. Расскажите, что изменилось в работе Model 3, Y, S или X. Например, машина заряжается дома, но не начинает зарядку на быстрой станции. В таком случае укажите тип разъёма и текст сообщения на экране.</p>
+        <h3>С чего начинается диагностика Тесла?</h3>
+        <p>Если появилось предупреждение, <a href="/ru/services/tesla-computer-diagnostics/">компьютерная диагностика Тесла</a> поможет уточнить, какая система его вызвала. А если на неровностях слышен стук, опишите, с какой стороны он доносится и при какой скорости. Это поможет мастеру спланировать осмотр подвески.</p>
+        <p>Сократился запас хода? Сравните расход на привычном маршруте и потери заряда на стоянке. Если нужна <a href="/ru/services/tesla-battery-repair/">проверка батареи Tesla</a>, сообщите, когда заметили изменения и при какой температуре.</p>
+      @else
+        <p>До сервісу Тесла на Колекторній, 30 можна звернутися, навіть якщо ви не знаєте, який вузол потребує ремонту. Розкажіть, що змінилося в роботі Model 3, Y, S або X. Наприклад, удома авто заряджається, а на швидкісній станції заряджання не починається. У такому разі вкажіть тип роз’єму й текст повідомлення на екрані.</p>
+        <h3>З чого починається діагностика Тесли?</h3>
+        <p>Якщо з’явилося попередження, <a href="/services/tesla-computer-diagnostics/">комп’ютерна діагностика автомобілів Тесла</a> допоможе з’ясувати, яка система його спричинила. Якщо на нерівностях чути стукіт, опишіть, з якого боку він лунає та на якій швидкості. Це допоможе майстру спланувати огляд підвіски.</p>
+        <p>Зменшився запас ходу? Порівняйте витрати енергії на звичному маршруті й втрати заряду на стоянці. Якщо потрібна <a href="/services/tesla-battery-repair/">перевірка батареї Tesla</a>, повідомте, коли помітили зміни й за якої температури.</p>
+      @endif
 
-      <p>
-        {{ $isRu
-          ? 'NikolaCars — специализированный сервис Tesla в Киеве. Мы выполняем диагностику, техобслуживание и ремонт Tesla любой сложности, а также программные работы и активации.'
-          : 'NikolaCars — це спеціалізований сервіс Tesla у Києві, який надає повний комплекс послуг для електромобілів. Ми пропонуємо якісний Tesla сервіс, технічне обслуговування, комп’ютерну діагностику, оновлення програмного забезпечення та професійний ремонт Tesla.'
-        }}
-      </p>
-
-      <p>
-        {{ $isRu
-          ? 'Наше СТО Tesla оснащено современным оборудованием для работы с высоковольтными системами. Специалисты имеют большой опыт обслуживания Model S, Model 3, Model X и Model Y.'
-          : 'Наше СТО Tesla оснащене сучасним обладнанням та спеціалізованими інструментами для роботи з високовольтними системами. Фахівці компанії мають великий практичний досвід обслуговування моделей Model S, Model 3, Model X та Model Y.'
-        }}
-      </p>
-
-      <p>{{ $isRu ? 'Наши услуги:' : 'До наших послуг входить:' }}</p>
-
+      <h3>{{ $isRu ? 'Что ещё можно сделать на СТО' : 'Що ще можна зробити на СТО' }}</h3>
       <ul class="service-final-list">
         <li>{{ $isRu ? 'Комплексная диагностика и проверка батареи' : 'Комплексна діагностика та перевірка батареї' }}</li>
         <li>{{ $isRu ? 'Обслуживание ходовой части' : 'Обслуговування ходової частини' }}</li>
@@ -456,6 +471,7 @@
           : 'Звертайтесь до NikolaCars, якщо вам потрібен надійний ремонт Tesla або комплексний Tesla сервіс. Ми подбаємо про ваш автомобіль так само уважно, як і ви.'
         }}
       </p>
+      <a class="home-booking" href="#callForm_0">{{ $isRu ? 'Записаться на сервис' : 'Записатися на сервіс' }}</a>
     </div>
   </div>
 </section>

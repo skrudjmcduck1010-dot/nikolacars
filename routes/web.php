@@ -90,20 +90,9 @@ Route::fallback(function () {
     abort(404);
 });
 
-Route::get('/services/tesla-service/', function () {
-    return view('services.tesla-service', [
-        'pageTitle' => 'Сервіс Tesla у Києві — діагностика та ремонт | NikolaCars',
-        'metaDescription' => 'СТО Tesla у Києві: комп’ютерна діагностика, ремонт батарей, електромоторів, підвіски та електроніки. Запис на сервіс NikolaCars.',
-    ]);
-});
+Route::view('/services/tesla-service/', 'services.tesla-service', ['locale' => 'uk']);
 
-Route::get('/ru/services/tesla-service/', function () {
-    return view('services.tesla-service', [
-        'locale' => 'ru',
-        'pageTitle' => 'Сервис Tesla в Киеве — диагностика и ремонт | NikolaCars',
-        'metaDescription' => 'СТО Tesla в Киеве: компьютерная диагностика, ремонт батарей, электромоторов, подвески и электроники. Запись на сервис NikolaCars.',
-    ]);
-});
+Route::view('/ru/services/tesla-service/', 'services.tesla-service', ['locale' => 'ru']);
 
 Route::get('/services/tesla-electricmotor-repair/', function () {
     return view('services.tesla-electricmotor-repair', [

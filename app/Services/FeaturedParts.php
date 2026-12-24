@@ -27,6 +27,7 @@ final class FeaturedParts
                         throw new RuntimeException('Warehouse storefront returned HTTP '.$response->status().'.');
                     }
 
+                    PartsMenu::remember($locale, $payload);
                     $products = array_values(array_filter(
                         $payload['products'] ?? [],
                         static fn (mixed $product): bool => is_array($product)
