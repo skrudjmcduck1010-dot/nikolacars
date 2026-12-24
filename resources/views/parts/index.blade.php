@@ -254,6 +254,7 @@
     'empty' => $isRu ? 'По выбранным фильтрам запчастей не найдено.' : 'За вибраними фільтрами запчастин не знайдено.',
     'loadError' => $isRu ? 'Не удалось загрузить каталог. Попробуйте ещё раз.' : 'Не вдалося завантажити каталог. Спробуйте ще раз.',
     'searchEmpty' => $isRu ? 'Ничего не найдено' : 'Нічого не знайдено',
+    'retrySuggestions' => $isRu ? 'Повторить загрузку подсказок' : 'Повторити завантаження підказок',
     'orderError' => $isRu ? 'Не удалось оформить заказ.' : 'Не вдалося оформити замовлення.',
     'required' => $isRu ? 'Заполните обязательные поля.' : 'Заповніть обов’язкові поля.',
     'success' => $isRu ? 'Номер вашего заказа: :number. Мы свяжемся с вами для подтверждения.' : 'Номер вашого замовлення: :number. Ми зв’яжемося з вами для підтвердження.',
@@ -270,5 +271,5 @@ window.partsPreferredCategoryPaths = @json(\App\Services\CatalogPath::preferredP
 window.partsModelLanding = @json($catalogLanding ?? $modelLanding ?? null);
 </script>
 <script src="{{ asset('assets/js/parts-order.js') }}?v=2" defer></script>
-<script src="{{ asset('assets/js/parts.js') }}?v=order-form-v1" defer></script>
+<script src="{{ asset('assets/js/parts.js') }}?v=suggestions-12-v1" defer></script>
 @endpush

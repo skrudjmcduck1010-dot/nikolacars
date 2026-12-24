@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const controller = new AbortController();
     searchAbort = controller;
     searchSuggestionLoading = true;
-    const params = new URLSearchParams({ q: query, page, per_page: 100, sort: 'relevance' });
+    const params = new URLSearchParams({ q: query, page, per_page: 12, sort: 'relevance' });
     if (state.model) params.set('model', state.model);
     if (state.category) params.set('category', state.category);
     if (state.modelSlug) params.set('model_slug', state.modelSlug);
@@ -209,7 +209,16 @@ document.addEventListener('DOMContentLoaded', () => {
       searchSuggestionProducts = append ? [...searchSuggestionProducts, ...products] : products;
       renderSearchSuggestions(searchSuggestionProducts, searchSuggestionTotal, append);
     } catch (error) {
-      if (searchAbort === controller && !controller.signal.aborted) hideSearchSuggestions();
+      if (searchAbort !== controller || controller.signal.aborted || searchInput.value.trim() !== query) return;
+      if (!append) return hideSearchSuggestions();
+      const progress = $('.parts-search-progress', searchSuggestions);
+      if (progress) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = t.retrySuggestions;
+        retry.addEventListener('click', () => loadSearchSuggestions(query, page, true));
+        progress.replaceChildren(retry);
+      }
     } finally {
       if (searchAbort === controller) searchSuggestionLoading = false;
     }
@@ -462,7 +471,7 @@ document.addEventListener('DOMContentLoaded', () => {
   searchSuggestions.addEventListener('scroll', () => {
     const nearBottom = searchSuggestions.scrollTop + searchSuggestions.clientHeight >= searchSuggestions.scrollHeight - 100;
     if (searchSuggestions.hidden || !nearBottom || searchSuggestionLoading || searchSuggestionPage >= searchSuggestionLastPage) return;
-    if (searchInput.value.trim() !== searchSuggestionQuery) return;
+    if (searchInput.value.trim() !== searchSuggestionQuery || $('.parts-search-progress button', searchSuggestions)) return;
     loadSearchSuggestions(searchSuggestionQuery, searchSuggestionPage + 1, true);
   });
 

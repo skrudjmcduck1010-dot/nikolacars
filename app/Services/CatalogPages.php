@@ -43,6 +43,19 @@ final class CatalogPages
         ksort($query);
         $filters = $query;
         unset($filters['page']);
+        // Warehouse search is case-insensitive. Keep the original request for
+        // validation, and share the block, order guard and lock only for equivalent filters.
+        foreach (['model', 'model_slug', 'category', 'category_slug', 'category_path_slug', 'q'] as $name) {
+            if (($filters[$name] ?? '') === '') {
+                unset($filters[$name]);
+            }
+        }
+        if (isset($filters['q']) && is_string($filters['q']) && mb_strlen($filters['q'], 'UTF-8') <= 255) {
+            $term = mb_strtolower(trim($filters['q']), 'UTF-8');
+            if ($term !== '' && mb_strlen($term, 'UTF-8') <= 255) {
+                $filters['q'] = $term;
+            }
+        }
         $family = 'storefront:pages:v2:'.hash('sha256', serialize($filters));
         $key = $family.':'.hash('sha256', serialize($query['page']));
         $versionKey = $family.':order';

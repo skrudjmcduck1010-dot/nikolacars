@@ -134,7 +134,11 @@ class SkladStorefrontClient
         $transportError = null;
         $stats = [];
         try {
+            // Guzzle's default cURL handler decodes gzip but omits Accept-Encoding.
             $request = $this->request();
+            if (function_exists('curl_version') && !empty(curl_version()['libz_version'])) {
+                $request->withOptions(['decode_content' => 'gzip']);
+            }
             if ($deadline !== null) {
                 $remaining = ($deadline - hrtime(true)) / 1e9;
                 if ($remaining < 0.05) {
