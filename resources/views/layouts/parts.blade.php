@@ -2,11 +2,19 @@
 <html lang="{{ $locale === 'ru' ? 'ru' : 'uk' }}">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preconnect" href="https://sklad.nikolacars.kiev.ua">
   <link rel="dns-prefetch" href="//sklad.nikolacars.kiev.ua">
   @stack('catalog-image')
   @include('partials.analytics')
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
+  <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
+  <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261222-check-part">
+  <link rel="stylesheet" href="{{ asset('assets/css/parts-contact.css') }}?v=20261031-online-hours-1">
+  <link rel="stylesheet" href="{{ asset('assets/css/cart-modal.css') }}?v=2">
+  <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
+  <script src="{{ asset('assets/js/cart-modal.js') }}?v=cart-storage-v1" defer></script>
+  @stack('catalog-scripts')
   <meta name="csrf-token" content="{{ csrf_token() }}">
   @php
     $seoPath = '/'.trim(request()->path(), '/').'/';
@@ -28,11 +36,6 @@
     <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
   @endforeach
   <link rel="icon" href="{{ asset('favicon.ico') }}">
-  <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
-  <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
-  <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261222-check-part">
-  <link rel="stylesheet" href="{{ asset('assets/css/parts-contact.css') }}?v=20261031-online-hours-1">
-  <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
   @include('partials.footer-styles')
 </head>
 <body class="parts-page">
@@ -88,7 +91,7 @@
   </div>
 </header>
 
-  @include('partials.cart-modal')
+  @include('partials.cart-modal', ['cartAssetsInHead' => true])
   @yield('content')
   @include('partials.footer')
   @stack('scripts')

@@ -4,6 +4,13 @@ namespace App\Services;
 
 final class CatalogPageData
 {
+    // Shared by Blade cards, parts.js and the cart (including photo fallback).
+    private const CARD_FIELDS = [
+        'id', 'url_slug', 'name', 'model', 'sku', 'part_number', 'display_part_number',
+        'availability_status', 'price_uah', 'quantity', 'images', 'image_url',
+        'thumbnail_url', 'thumbnail_width', 'thumbnail_height',
+    ];
+
     public static function build(CatalogRoute $route, array $initialCatalog, int $page, bool $hasCatalogFilters): array
     {
         $locale = $route->locale;
@@ -66,6 +73,15 @@ final class CatalogPageData
         $seoUaAlternate = $categoryPathSlug === '' || ! empty($localizedPaths['uk']);
         $seoRuAlternate = ($categoryPathSlug === '' || ! empty($localizedPaths['ru']))
             && CatalogPath::hasEquivalentRussianAlternate($categoryPathSlug, $locale, $modelSlug);
+
+        // Trim only the initial page, after navigation and SEO have been resolved.
+        // The cached warehouse response and the catalog API retain the full records.
+        unset($initialCatalog['category_navigation']);
+        $cardKeys = array_flip(self::CARD_FIELDS);
+        $initialCatalog['products'] = array_map(
+            static fn (array $product): array => array_intersect_key($product, $cardKeys),
+            $initialCatalog['products'] ?? [],
+        );
 
         return compact(
             'locale',

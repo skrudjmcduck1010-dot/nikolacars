@@ -140,6 +140,11 @@
               @push('catalog-image')
                 <link rel="preload" as="image" href="{{ $cardImage }}" fetchpriority="high">
               @endpush
+            @elseif($loop->iteration <= 3 && !empty($product['thumbnail_url']))
+              {{-- Match the first row of .parts-products without preloading extra originals. --}}
+              @push('catalog-image')
+                <link rel="preload" as="image" href="{{ $cardImage }}" media="(min-width: {{ $loop->iteration === 2 ? 621 : 901 }}px)">
+              @endpush
             @endif
             <article class="part-card{{ $isSold ? ' is-sold' : '' }}">
               <a href="{{ $productUrl }}" class="part-image {{ empty($cardImage) ? 'no-image' : '' }}">
@@ -270,10 +275,12 @@
 @endphp
 <script>
 window.partsI18n = @json($partsI18n);
-window.initialPartsCatalog = @json($initialCatalog);
-window.partsPreferredCategoryPaths = @json(\App\Services\CatalogPath::preferredPaths());
+window.initialPartsCatalog = @json($initialCatalog, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+window.partsPreferredCategoryPaths = @json(\App\Services\CatalogPath::preferredPaths(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 window.partsModelLanding = @json($catalogLanding ?? $modelLanding ?? null);
 </script>
+@endpush
+@push('catalog-scripts')
 <script src="{{ asset('assets/js/parts-order.js') }}?v=2" defer></script>
 <script src="{{ asset('assets/js/parts.js') }}?v=catalog-ssr-20261224" defer></script>
 @endpush
