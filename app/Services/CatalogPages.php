@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 final class CatalogPages
@@ -13,6 +14,7 @@ final class CatalogPages
     private const PAGES = 4; // The storefront API accepts at most 100 products.
     private const FILL_LOCK = 75; // Catalog, category index, then a possible legacy-path retry.
     private const BROWSE_TTL = 172800;
+    private const ROOT_REFRESH_AHEAD = 60;
 
     public const FILTERS = [
         'locale', 'model', 'model_slug', 'category', 'category_slug', 'category_path_slug',
@@ -83,7 +85,9 @@ final class CatalogPages
             $version = $data['pagination']['order_version'] ?? null;
             if (is_string($version)) {
                 // Keep the order guard longer than any surviving block, even on unchanged refreshes.
-                Cache::put($versionKey, ['storefront_order' => 1, 'version' => $version], self::BROWSE_TTL + 3600);
+                if (!Cache::put($versionKey, ['storefront_order' => 1, 'version' => $version], self::BROWSE_TTL + 3600)) {
+                    self::writeFailed('order');
+                }
             }
             return $data;
         };
@@ -96,13 +100,15 @@ final class CatalogPages
             if (isset($cached['missing_status'])) {
                 return array_key_exists('missing_version', $cached) && ($entry['fresh_until'] ?? 0) > now()->timestamp
                     && self::orderVersion($versionKey) === $cached['missing_version']
-                    ? $entry : null;
+                    ? $entry : CatalogTiming::miss('negative');
             }
-            return $cached !== null && self::orderVersion($versionKey, $version) === $version
-                ? $entry : null;
+            if ($cached === null) {
+                return CatalogTiming::miss($entry === null ? 'absent' : 'invalid');
+            }
+            return self::orderVersion($versionKey, $version) === $version ? $entry : CatalogTiming::miss('order_changed');
         };
         [$fresh, $ttl] = $grouped && ($query['q'] ?? '') === '' ? [300, 86400] : [60, 300];
-        $fill = static function () use ($fetch, $key, $fresh, $ttl): array {
+        $fill = static function (?array $earlyBlock = null) use ($fetch, $key, $fresh, $ttl): array {
             if (Cache::has($key.':backoff')) {
                 throw new RuntimeException('Catalog block temporarily unavailable.');
             }
@@ -116,11 +122,18 @@ final class CatalogPages
                 throw $e;
             }
             $missing = isset($data['missing_status']);
+            // A speculative negative response must not replace a still-fresh root.
+            if ($missing && $earlyBlock !== null) {
+                Cache::put($key.':backoff', true, 30);
+                return $earlyBlock;
+            }
             // A stable prefix lets the pruner identify only our expired blocks
             // without loading or decoding the entire catalog response.
             $entry = ['storefront_page' => 1, 'fresh_until' => now()->getTimestamp() + ($missing ? 60 : $fresh), 'data' => $data];
             $retention = $ttl === 86400 ? self::BROWSE_TTL : $ttl;
-            Cache::put($key, $entry, $missing ? 60 : $retention);
+            if (!Cache::put($key, $entry, $missing ? 60 : $retention)) {
+                self::writeFailed('block');
+            }
             return $entry;
         };
         // The maintenance command refreshes stale entries under the normal fill lock.
@@ -132,13 +145,22 @@ final class CatalogPages
         if ($prepare && $read() === null) {
             throw new RuntimeException('Catalog block was not retained.');
         }
-        if ($entry['fresh_until'] <= now()->getTimestamp() && !Cache::has($key.':backoff') && !StorefrontFill::refreshPaused()) {
-            // Serve stale immediately. Only the first worker still seeing stale data refreshes it.
-            \Illuminate\Support\defer(static function () use ($key, $current, $fill) {
-                StorefrontFill::refresh($key, self::FILL_LOCK, static function () use ($current, $fill) {
+        // Only the first unfiltered 96-item block is refreshed ahead of expiry, on demand.
+        // All other blocks retain the normal stale-while-revalidate behaviour.
+        $ahead = $grouped && $query['page'] === 1 && $query['sort'] === 'newest'
+            && in_array($filters['locale'] ?? null, ['uk', 'ru'], true)
+            && array_keys($filters) === ['locale', 'per_page', 'sort']
+            ? self::ROOT_REFRESH_AHEAD : 0;
+        $due = static fn (array $block): bool => !isset($block['data']['missing_status'])
+            && $block['fresh_until'] <= now()->getTimestamp() + $ahead
+            && !Cache::has($key.':backoff') && !StorefrontFill::refreshPaused();
+        if (!$prepare && $due($entry)) {
+            CatalogTiming::current()?->scheduled($entry['fresh_until'] > now()->timestamp);
+            \Illuminate\Support\defer(static function () use ($key, $current, $fill, $due) {
+                StorefrontFill::refresh($key, self::FILL_LOCK, static function () use ($current, $fill, $due) {
                     $latest = $current();
-                    if ($latest !== null && $latest['fresh_until'] <= now()->getTimestamp() && !StorefrontFill::refreshPaused()) {
-                        $fill();
+                    if ($latest !== null && $due($latest)) {
+                        $fill($latest['fresh_until'] > now()->timestamp ? $latest : null);
                     }
                 });
             }, 'refresh:'.$key, true);
@@ -162,5 +184,14 @@ final class CatalogPages
             ]);
         }
         return StorefrontPhotoFilter::clean($data);
+    }
+
+    private static function writeFailed(string $type): void
+    {
+        try {
+            Log::warning('Catalog cache write failed.', ['type' => $type]);
+        } catch (\Throwable) {
+            // A logging failure must not hide a successful warehouse response.
+        }
     }
 }
