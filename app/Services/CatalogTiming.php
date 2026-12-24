@@ -17,6 +17,8 @@ final class CatalogTiming
     private int $warehouse = 0;
     private ?int $renderStart = null;
     private ?int $blade = null;
+    private int $prepare;
+    private int $renderEnd;
 
     public function __construct(Request $request)
     {
@@ -55,6 +57,7 @@ final class CatalogTiming
         $timing = $event->request->attributes->get(self::class);
         if ($timing && $event->response instanceof View && $event->response->name() === 'parts.index') {
             $timing->renderStart = hrtime(true);
+            $timing->prepare = $timing->renderStart - $timing->started - $timing->catalog;
         }
     }
 
@@ -62,13 +65,15 @@ final class CatalogTiming
     {
         $timing = $event->request->attributes->get(self::class);
         if ($timing?->renderStart !== null) {
-            $timing->blade = hrtime(true) - $timing->renderStart;
+            $timing->renderEnd = hrtime(true);
+            $timing->blade = $timing->renderEnd - $timing->renderStart;
             $timing->renderStart = null;
         }
     }
 
     public static function finish(RequestHandled $event): void
     {
+        $profile = CatalogRequestTiming::pull($event->request);
         $timing = $event->request->attributes->get(self::class);
         if (!$timing) {
             return;
@@ -80,11 +85,12 @@ final class CatalogTiming
 
         // PHP includes the whole request. Catalog includes cache and synchronous warehouse reads.
         $start = defined('LARAVEL_START') ? LARAVEL_START : $event->request->server->get('REQUEST_TIME_FLOAT');
-        $php = $start ? max(0, microtime(true) - $start) * 1000 : (hrtime(true) - $timing->started) / 1e6;
+        $end = hrtime(true);
+        $php = $start ? max(0, microtime(true) - $start) * 1000 : ($end - $timing->started) / 1e6;
         $event->response->headers->set('Server-Timing', sprintf(
-            'php;dur=%.2F, catalog;dur=%.2F, cache;dur=%.2F;desc="%s", warehouse;dur=%.2F, blade;dur=%.2F',
+            'php;dur=%.2F, catalog;dur=%.2F, cache;dur=%.2F;desc="%s", warehouse;dur=%.2F, blade;dur=%.2F, prepare;dur=%.2F, finish;dur=%.2F',
             $php, $timing->catalog / 1e6, $timing->cache / 1e6, $timing->state ?? 'none',
-            $timing->warehouse / 1e6, $timing->blade / 1e6,
-        ), false);
+            $timing->warehouse / 1e6, $timing->blade / 1e6, $timing->prepare / 1e6, ($end - $timing->renderEnd) / 1e6,
+        ).$profile?->header($php, $timing->started, $end), false);
     }
 }
