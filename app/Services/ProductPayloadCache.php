@@ -22,10 +22,10 @@ final class ProductPayloadCache
      */
     public static function read(string $cacheKey, callable $fetch, array $notFoundStatuses = [404]): array
     {
-        // Preserve the two-key layout used by flexible and the expired-file pruner.
-        // Only an actual payload can satisfy a read. An orphan timestamp is not a hit.
+        // Legacy entries have a separate creation timestamp. New entries carry
+        // it alongside the payload, so one read/write suffices for fresh cards.
         $createdKey = 'illuminate:cache:flexible:created:'.$cacheKey;
-        $fill = static function () use ($fetch, $notFoundStatuses, $cacheKey, $createdKey): array {
+        $fill = static function () use ($fetch, $notFoundStatuses, $cacheKey): array {
             if (Cache::has($cacheKey.':backoff')) {
                 throw new RuntimeException('Product temporarily unavailable.');
             }
@@ -42,24 +42,22 @@ final class ProductPayloadCache
                 throw $e;
             }
 
-            $payload = ['status' => $status, 'data' => $data];
-            Cache::putMany([
-                $cacheKey => $payload,
-                $createdKey => now()->getTimestamp(),
-            ], in_array($status, $notFoundStatuses, true) ? 900 : self::STOREFRONT_CACHE_STALE_SECONDS);
+            $payload = ['product_created' => now()->getTimestamp(), 'status' => $status, 'data' => $data];
+            Cache::put($cacheKey, $payload, in_array($status, $notFoundStatuses, true) ? 900 : self::STOREFRONT_CACHE_STALE_SECONDS);
 
             return $payload;
         };
 
         $result = StorefrontFill::read($cacheKey, 35, static fn () => Cache::get($cacheKey), $fill, 'Product');
 
-        $needsRefresh = static fn (): bool => (int) Cache::get($createdKey, 0) + self::STOREFRONT_CACHE_FRESH_SECONDS <= now()->getTimestamp()
+        $needsRefresh = static fn (?array $entry): bool => (int) ($entry['product_created'] ?? Cache::get($createdKey, 0))
+            + self::STOREFRONT_CACHE_FRESH_SECONDS <= now()->getTimestamp()
             && ! Cache::has($cacheKey.':backoff') && ! StorefrontFill::refreshPaused();
-        if ($needsRefresh()) {
+        if ($needsRefresh($result)) {
             // Refresh after 404 responses too, so restored inventory can return.
             \Illuminate\Support\defer(static function () use ($cacheKey, $needsRefresh, $fill) {
-                StorefrontFill::refresh($cacheKey, 35, static function () use ($needsRefresh, $fill) {
-                    if ($needsRefresh()) {
+                StorefrontFill::refresh($cacheKey, 35, static function () use ($cacheKey, $needsRefresh, $fill) {
+                    if ($needsRefresh(Cache::get($cacheKey))) {
                         $fill();
                     }
                 });

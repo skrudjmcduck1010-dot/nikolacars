@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\StorefrontFileStore;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -14,7 +15,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->resolving('cache', static function ($manager) {
+            $manager->extend('file', function ($app, array $config) {
+                $store = new StorefrontFileStore(
+                    $app['files'], $config['path'], $config['permission'] ?? null,
+                    $app['config']['cache.serializable_classes'] ?? null,
+                );
+
+                return $app['cache']->repository($store->setLockDirectory($config['lock_path'] ?? null), $config);
+            });
+        });
     }
 
     /**

@@ -19,6 +19,17 @@ final class CatalogPages
         'q', 'sort', 'page', 'per_page',
     ];
 
+    private static function orderVersion(string $key, ?string $fallback = null): ?string
+    {
+        $value = Cache::get($key);
+        if (is_array($value) && ($value['storefront_order'] ?? null) === 1) {
+            $value = $value['version'] ?? null;
+        }
+
+        // Previously the file contained just the unmarked version string.
+        return is_string($value) ? $value : $fallback;
+    }
+
     public static function read(SkladStorefrontClient $client, array $query, bool $json = false, ?string &$missingParent = null): array
     {
         $query = array_intersect_key($query, array_flip(self::FILTERS));
@@ -36,7 +47,7 @@ final class CatalogPages
         $key = $family.':'.hash('sha256', serialize($query['page']));
         $versionKey = $family.':order';
         $fetch = static function () use ($client, $query, $versionKey, $json): array {
-            $observedVersion = Cache::get($versionKey);
+            $observedVersion = self::orderVersion($versionKey);
             $response = $client->catalog($query);
             StorefrontFill::observeStatus($response->status());
             $data = $response->json();
@@ -59,7 +70,7 @@ final class CatalogPages
             $version = $data['pagination']['order_version'] ?? null;
             if (is_string($version)) {
                 // Keep the order guard longer than any surviving block, even on unchanged refreshes.
-                Cache::put($versionKey, $version, self::BROWSE_TTL + 3600);
+                Cache::put($versionKey, ['storefront_order' => 1, 'version' => $version], self::BROWSE_TTL + 3600);
             }
             return $data;
         };
@@ -71,10 +82,10 @@ final class CatalogPages
             $version = $cached['pagination']['order_version'] ?? null;
             if (isset($cached['missing_status'])) {
                 return array_key_exists('missing_version', $cached) && ($entry['fresh_until'] ?? 0) > now()->timestamp
-                    && Cache::get($versionKey) === $cached['missing_version']
+                    && self::orderVersion($versionKey) === $cached['missing_version']
                     ? $entry : null;
             }
-            return $cached !== null && Cache::get($versionKey, $version) === $version
+            return $cached !== null && self::orderVersion($versionKey, $version) === $version
                 ? $entry : null;
         };
         [$fresh, $ttl] = $grouped && ($query['q'] ?? '') === '' ? [300, 86400] : [60, 300];
@@ -92,7 +103,9 @@ final class CatalogPages
                 throw $e;
             }
             $missing = isset($data['missing_status']);
-            $entry = ['data' => $data, 'fresh_until' => now()->getTimestamp() + ($missing ? 60 : $fresh)];
+            // A stable prefix lets the pruner identify only our expired blocks
+            // without loading or decoding the entire catalog response.
+            $entry = ['storefront_page' => 1, 'fresh_until' => now()->getTimestamp() + ($missing ? 60 : $fresh), 'data' => $data];
             $retention = $ttl === 86400 ? self::BROWSE_TTL : $ttl;
             Cache::put($key, $entry, $missing ? 60 : $retention);
             return $entry;

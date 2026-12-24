@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\ExpiredStorefrontCache;
-use Illuminate\Cache\FileStore;
+use App\Services\StorefrontFileStore;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
@@ -18,7 +18,7 @@ final class PruneStorefrontCache extends Command
         $storage = realpath(storage_path());
         $expected = $storage.DIRECTORY_SEPARATOR.'framework'.DIRECTORY_SEPARATOR.'cache'.DIRECTORY_SEPARATOR.'data';
         $store = Cache::store()->getStore();
-        if ($storage === false || ! $store instanceof FileStore || realpath($expected) !== $expected
+        if ($storage === false || ! $store instanceof StorefrontFileStore || realpath($expected) !== $expected
             || realpath($store->getDirectory()) !== $expected) {
             $this->error('Refusing to operate outside the configured storefront file cache.');
             return self::FAILURE;
