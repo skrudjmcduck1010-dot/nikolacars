@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ? money(product.price_uah)
     : `<strong>${escapeHtml(t.priceOnRequest)} ${escapeHtml(t.byPhone)}</strong><span><a href="tel:+380501753084">${escapeHtml(t.pricePhone)}</a></span>`;
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
-  const saveCart = () => { window.ncCartStorage.write(cart); renderCart(); renderProducts(); };
+  const saveCart = () => { window.ncCartStorage.write(cart); renderCart(); syncCartButtons(); };
   const sectionUrl = (modelSlug = '', categorySlug = '') => {
     const base = root.dataset.catalogBase;
     if (modelSlug && categorySlug) return `${base}/${modelSlug}/${categorySlug}/`;
@@ -63,7 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let trackedSearch = '';
   let catalogRequest;
   let orderVersion;
-  function applyCatalog(data, append = false) {
+  function applyCatalog(data, append = false, initial = false) {
     orderVersion = data.pagination?.order_version;
     state.models = data.models || [];
     state.categories = data.categories || [];
@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     state.page = data.pagination?.page || state.page;
     state.lastPage = data.pagination?.last_page || 1;
-    render();
+    render(initial);
   }
 
   async function loadCatalog(append = false) {
@@ -250,10 +250,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (needsReload) loadCatalog();
   }
 
-  function render() {
+  function render(initial = false) {
     renderModels();
     renderCategories();
-    renderProducts();
+    if (!initial || !reuseProductCards()) renderProducts();
     renderPagination();
     $('[data-model-total]').textContent = state.categories.reduce((sum, item) => sum + Number(item.count), 0);
     const selectedCategory = state.categoryPath.split(' / ').filter(Boolean).pop() || state.category;
@@ -348,6 +348,66 @@ document.addEventListener('DOMContentLoaded', () => {
       </a></li>`).join('');
   }
 
+  // The first page already has crawlable cards. Only reuse a complete, ordered match.
+  function reuseProductCards() {
+    const grid = $('[data-products]');
+    const cards = [...grid.children];
+    const normalize = value => String(value ?? '').trim().replace(/\s+/g, ' ');
+    if (cards.length !== state.products.length) return false;
+    for (const [index, card] of cards.entries()) {
+      const product = state.products[index];
+      const url = `${root.dataset.productBase}/${product.url_slug || product.id}/`;
+      const sold = product.availability_status === 'sold';
+      const button = $('[data-add-cart]', card);
+      const title = $('h3 a', card);
+      const price = $('.part-price', card);
+      const expectedStock = sold ? t.sold : `${t.inStock}: ${product.quantity}`;
+      if (!card.matches('article.part-card') || card.classList.contains('is-sold') !== sold
+        || $('.part-image', card)?.getAttribute('href') !== url
+        || title?.getAttribute('href') !== url || normalize(title.textContent) !== normalize(product.name)
+        || normalize($('.part-stock', card)?.textContent) !== expectedStock
+        || (sold ? !!price : !price)
+        || (button?.dataset.addCart ?? null) !== (hasPrice(product) && !sold ? String(product.id) : null)) {
+        return false;
+      }
+      if (price && (hasPrice(product)
+        ? normalize(price.textContent).replace(/ /g, '') !== Math.round(product.price_uah) + t.uah
+        : normalize(price.textContent) !== `${t.priceOnRequest} ${t.byPhone} ${t.pricePhone}`)) return false;
+    }
+    syncCartButtons();
+    for (const image of $$('.part-image img', grid)) {
+      if (image.complete && !image.naturalWidth) recoverImage(image);
+    }
+    return true;
+  }
+
+  function syncCartButtons() {
+    for (const button of $$('[data-products] [data-add-cart]')) {
+      const added = cart.some(item => item.id === Number(button.dataset.addCart));
+      button.classList.toggle('added', added);
+      button.title = added ? t.inCart : t.toCart;
+      button.setAttribute('aria-label', button.title);
+    }
+  }
+
+  // A cached page can outlive a preview. Retry the original at most once.
+  function recoverImage(image) {
+    const card = image.closest('.part-card');
+    const index = Array.prototype.indexOf.call($('[data-products]').children, card);
+    const product = state.products[index];
+    if (product?.image_url && product.image_url !== product.thumbnail_url
+      && image.getAttribute('src') === product.thumbnail_url) {
+      image.src = product.image_url;
+      return;
+    }
+    image.closest('.part-image')?.classList.add('no-image');
+    image.remove();
+  }
+
+  $('[data-products]').addEventListener('error', event => {
+    if (event.target.matches('.part-image img')) recoverImage(event.target);
+  }, true);
+
   function renderProducts() {
     $('[data-products]').innerHTML = state.products.map((product, index) => {
       const inCart = cart.some(item => item.id === product.id);
@@ -355,7 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const imageUrl = product.thumbnail_url || product.image_url;
       const imageWidth = Number(product.thumbnail_width || 360);
       const imageHeight = Number(product.thumbnail_height || 300);
-      const image = imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)}" width="${imageWidth}" height="${imageHeight}" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async"${index === 0 ? ' fetchpriority="high"' : ''} onerror="this.closest('.part-image').classList.add('no-image');this.remove()">` : '';
+      const image = imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)}" width="${imageWidth}" height="${imageHeight}" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async"${index === 0 ? ' fetchpriority="high"' : ''}>` : '';
       const productUrl = `${root.dataset.productBase}/${product.url_slug || product.id}/`;
       return `<article class="part-card ${isSold ? 'is-sold' : ''}">
         <a href="${productUrl}" class="part-image ${image ? '' : 'no-image'}">${image}<span>NIKOLACARS</span>${isSold ? `<b class="part-sold-badge">${escapeHtml(t.sold)}</b>` : ''}</a>
@@ -402,7 +462,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function openCart() { window.ncCartModal.open(); }
-  window.addEventListener('nc:cart-edited', () => { cart = window.ncCartStorage.read(); renderCart(); renderProducts(); });
+  window.addEventListener('nc:cart-edited', () => { cart = window.ncCartStorage.read(); renderCart(); syncCartButtons(); });
   window.addEventListener('nc:checkout', () => { openCheckout(); $('[name="client_first_name"]').focus(); });
   function openCheckout() { location.href = root.dataset.locale === 'ru' ? '/ru/parts/checkout/' : '/parts/checkout/'; }
   function closeCart() {
@@ -492,7 +552,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('[data-sort]').value = state.sort;
   }
   renderCart();
-  if (window.initialPartsCatalog) applyCatalog(window.initialPartsCatalog);
+  if (window.initialPartsCatalog) applyCatalog(window.initialPartsCatalog, false, true);
   else loadCatalog();
   if (location.hash === '#cart') openCart();
   if (initialParams.get('checkout') === 'open') openCheckout();

@@ -126,7 +126,7 @@
         <div class="parts-products" data-products>
           @foreach($products as $product)
             @php
-              $cardImage = $product['thumbnail_url'] ?? $product['image_url'] ?? null;
+              $cardImage = ($product['thumbnail_url'] ?? '') ?: ($product['image_url'] ?? null);
               $hasPrice = (float) ($product['price_uah'] ?? 0) > 0;
               $isSold = ($product['availability_status'] ?? '') === 'sold';
               $productSegment = trim((string) ($product['url_slug'] ?? ''));
@@ -137,6 +137,11 @@
               }
               $productUrl = $catalogBase.'/'.$productSegment.'/';
             @endphp
+            @if($loop->first && !empty($cardImage))
+              @push('catalog-image')
+                <link rel="preload" as="image" href="{{ $cardImage }}" fetchpriority="high">
+              @endpush
+            @endif
             <article class="part-card{{ $isSold ? ' is-sold' : '' }}">
               <a href="{{ $productUrl }}" class="part-image {{ empty($cardImage) ? 'no-image' : '' }}">
                 @if(!empty($cardImage))<img src="{{ $cardImage }}" alt="{{ $product['name'] }}" width="{{ $product['thumbnail_width'] ?? 360 }}" height="{{ $product['thumbnail_height'] ?? 300 }}" loading="{{ $loop->first ? 'eager' : 'lazy' }}" decoding="async" @if($loop->first) fetchpriority="high" @endif>@endif
@@ -271,5 +276,5 @@ window.partsPreferredCategoryPaths = @json(\App\Services\CatalogPath::preferredP
 window.partsModelLanding = @json($catalogLanding ?? $modelLanding ?? null);
 </script>
 <script src="{{ asset('assets/js/parts-order.js') }}?v=2" defer></script>
-<script src="{{ asset('assets/js/parts.js') }}?v=suggestions-12-v1" defer></script>
+<script src="{{ asset('assets/js/parts.js') }}?v=catalog-ssr-20261224" defer></script>
 @endpush

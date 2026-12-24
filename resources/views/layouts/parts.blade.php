@@ -2,6 +2,9 @@
 <html lang="{{ $locale === 'ru' ? 'ru' : 'uk' }}">
 <head>
   <meta charset="utf-8">
+  <link rel="preconnect" href="https://sklad.nikolacars.kiev.ua">
+  <link rel="dns-prefetch" href="//sklad.nikolacars.kiev.ua">
+  @stack('catalog-image')
   @include('partials.analytics')
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -25,8 +28,6 @@
     <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
   @endforeach
   <link rel="icon" href="{{ asset('favicon.ico') }}">
-  <link rel="preconnect" href="https://sklad.nikolacars.kiev.ua" crossorigin>
-  <link rel="dns-prefetch" href="//sklad.nikolacars.kiev.ua">
   <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
   <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
   <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261222-check-part">
