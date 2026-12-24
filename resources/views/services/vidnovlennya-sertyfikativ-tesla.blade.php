@@ -4,17 +4,17 @@
   $isRu = (($locale ?? 'uk') === 'ru');
 @endphp
 
-@section('title', $isRu
-  ? 'Восстановление сертификатов Tesla в Киеве — Tesla App и OTA'
-  : 'Відновлення сертифікатів Tesla у Києві — Tesla App та OTA'
-)
-
-@section('description', $isRu
-  ? 'Tesla App не видит автомобиль или зависла загрузка OTA? Проверим связь, доступ и сертификаты Tesla в Киеве. Уточним возможность восстановления через сервис Tesla.'
-  : 'Tesla App не бачить автомобіль або зависло завантаження OTA? Перевіримо зв’язок, доступ і сертифікати Tesla у Києві. Уточнимо умови відновлення через сервіс Tesla.'
-)
-
+@php
+  $landingPages = require app_path('Services/ServiceLandingCopy.php');
+  $landing = $landingPages['/' . trim(request()->path(), '/') . '/'];
+  unset($landingPages);
+@endphp
+@section('title', $landing['title'])
+@section('description', $landing['description'])
 @section('content')
+<style>.service-hero .service-hero-left{margin-top:0;text-align:left;min-width:0}.service-hero .service-hero-title{font-size:clamp(32px,3.3vw,58px);overflow-wrap:anywhere}.service-hero .service-hero-subtitle{font-size:clamp(17px,1.55vw,24px);line-height:1.42;max-width:540px}.ncjump{display:inline-block;color:white;border-bottom:1px solid #ffffff99;margin-top:22px;text-decoration:none;font-weight:600;padding-bottom:3px}.service-hero .call-submit{height:auto;min-height:48px;padding:12px;white-space:normal;line-height:1.3}.service-hero .call-form-desc{line-height:1.4}.service-article .service-article-text{color:#42474f;font-size:17px;line-height:1.7}.service-article-text h2,.service-article-text h3{color:#222;line-height:1.25;margin:32px 0 15px;font-weight:750}.service-article-text h2{font-size:28px}.service-article-text h3{font-size:23px}.service-article-text a{overflow-wrap:anywhere;color:#ad1726;text-decoration:underline;text-underline-offset:3px}.service-article-text ul{list-style:disc;padding-left:24px}.service-article-text li{margin-bottom:7px}.service-article-text .warn,.alt,.bmsList{padding:20px;background:#f4f5f7;border-radius:10px;margin:22px 0}.service-article-text .warn{border-left:4px solid #d92632}.service-article-text details{border-bottom:1px solid #d8dce0;padding:0}.service-article-text summary{cursor:pointer;list-style:none;padding:17px 32px 17px 0;position:relative;color:#202124;font-weight:650;line-height:1.4}.service-article-text summary:after{content:'+';position:absolute;right:4px;color:#c71e30;font-size:24px;top:11px}.service-article-text details[open]>summary:after{content:'−'}.service-article-text summary::-webkit-details-marker{display:none}.bmsList h2{margin-top:0}.bmsList details.danger summary{color:#ac192a}.ncend{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:30px 0 10px}.ncend a:first-child{background:#d82130;color:white;padding:13px 21px;border-radius:8px;font-weight:bold;text-decoration:none}.ncaddress{display:grid;align-content:center;background:#23262b;color:white;border-radius:18px;padding:30px;font-size:20px}.ncaddress b{font-size:32px}.ncfaq,#callForm{scroll-margin-top:100px}.reviews-track{transition:transform .35s}.service-box h3{overflow-wrap:anywhere}.service-box{height:auto!important}
+@media(max-width:900px){.service-hero .service-hero-slider,.service-hero .service-hero-slide,.service-hero .service-hero-inner{height:auto!important;min-height:0!important;position:relative!important}.service-hero .service-hero-content{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;padding:40px 16px 24px}.service-hero .service-hero-left{margin:0!important}.service-hero .service-hero-title{font-size:clamp(26px,7vw,38px)}.service-hero .call-form{margin:0 auto;width:100%;min-width:0}.service-article .service-article-card{padding:24px 18px}.service-article .service-article-text{font-size:16px;overflow-wrap:anywhere}.service-article-text h3{font-size:21px}.service-article-text h2{font-size:24px}.bmsList{padding:14px}.ncjump{margin-top:12px}}
+</style>
 <section class="service-hero service-hero--long-title">
   <div class="hero-wrap">
     <div class="service-hero-slider" aria-label="Hero">
@@ -24,8 +24,9 @@
 
             {{-- LEFT TEXT --}}
             <div class="service-hero-left">
-              <h1 class="service-hero-title">{{ $isRu ? 'Tesla не на связи? Проверка и восстановление сертификатов' : 'Tesla поза мережею? Перевірка й відновлення сертифікатів' }}</h1>
-              <div class="service-hero-subtitle">{{ $isRu ? 'Проверим связь с серверами Tesla и доступ к машине в приложении.' : 'Перевіримо зв’язок із серверами Tesla й доступ до авто в застосунку.' }}</div>
+              <h1 class="service-hero-title">{{ $landing['h1'] }}</h1>
+              <div class="service-hero-subtitle">{{ $landing['lead'] }}</div>
+              <a class="ncjump" href="#faq">{{ $isRu ? 'Вопросы владельцев' : 'Запитання власників' }} ↓</a>
             </div>
 
             {{-- RIGHT FORM (как на скрине) --}}
@@ -33,12 +34,7 @@
               @csrf
 
               <div class="call-form-title">{{ $isRu ? 'ЗАКАЗАТЬ ЗВОНОК' : 'ЗАМОВИТИ ДЗВІНОК' }}</div>
-              <div class="call-form-desc">
-                {{ $isRu
-                  ? 'Оставьте свои контактные данные — наш менеджер свяжется с вами и ответит на все вопросы.'
-                  : "Залиште свої контактні дані, після чого наш менеджер зв'яжеться з Вами і відповість на всі запитання."
-                }}
-              </div>
+              <div class="call-form-desc">{{ $landing['hint'] }}</div>
 
               <div class="call-form-grid">
                 <input class="call-input" type="text" name="name" placeholder="{{ $isRu ? 'Ваше имя*' : "Ваше ім'я*" }}" required>
@@ -59,7 +55,7 @@
 
                 <textarea class="call-textarea" name="details" rows="5" placeholder="{{ $isRu ? 'Детали запроса' : 'Деталі запиту' }}"></textarea>
 
-                <button class="call-submit" type="submit">{{ $isRu ? 'Перезвонить' : 'Передзвонити' }}</button>
+                <button class="call-submit" type="submit">{{ $landing['cta'] }}</button>
               </div>
 
               <div class="call-success">
@@ -79,57 +75,16 @@
     <div class="service-article-card">
       <div class="service-article-kicker">NikolaCars</div>
 
-      <h2 class="service-article-h1">
-        {{ $isRu ? 'ВОССТАНОВЛЕНИЕ СЕРТИФИКАТОВ TESLA' : 'ВІДНОВЛЕННЯ СЕРТИФІКАТІВ TESLA' }}
-      </h2>
-
-      <div class="service-article-lines">
-        <span></span><span></span>
-      </div>
-
+      <h2 class="service-article-h1">{{ $isRu ? 'Об услуге' : 'Про послугу' }}</h2>
+      <div class="service-article-lines"><span></span><span></span></div>
       <div class="service-article-text">
-
-        <h3>{{ $isRu ? 'Как понять, что Tesla нужна проверка сертификатов?' : 'Як зрозуміти, що Tesla потребує перевірки сертифікатів?' }}</h3>
-        @if($isRu)
-          <p>В Tesla App остался вчерашний заряд? Не работают команды и обновления? Сначала выясняем, видит ли машина сеть и есть ли у владельца доступ. Затем проверяем, может ли сервер Tesla распознать автомобиль.</p>
-          <p>Проверяем связь и сертификаты Model S, 3, X и Y. Если сертификаты нужно восстановить, уточняем, доступна ли услуга в сервисе Tesla.</p>
-        @else
-          <p>У Tesla App досі вчорашній заряд? Не працюють команди й оновлення? Спершу з’ясовуємо, чи бачить авто мережу та чи має власник доступ. Далі перевіряємо, чи може сервер Tesla розпізнати автомобіль.</p>
-          <p>Перевіряємо зв’язок і сертифікати Model S, 3, X та Y. Якщо сертифікати треба відновити, уточнюємо, чи доступна послуга в сервісі Tesla.</p>
-        @endif
-        <h3>{{ $isRu ? 'Что прислать перед визитом?' : 'Що надіслати до візиту?' }}</h3>
-        @if($isRu)
-          <p>Пришлите модель, год и текст ошибки. Когда в последний раз работали обновления и Tesla App? Меняли ли блоки или прошивку? Проверим связь и сертификаты. Скажем, возможно ли восстановление. Затем согласуем стоимость и срок.</p>
-        @else
-          <p>Надішліть модель, рік і текст помилки. Коли востаннє працювали оновлення й Tesla App? Чи змінювали блоки або прошивку? Перевіримо зв’язок і сертифікати. Скажемо, чи можливе відновлення. Потім узгодимо ціну й термін.</p>
-        @endif
-        @if($isRu)
-          <p>В конце проверяем связь и доступные функции. Сертификаты не исправят поломку оборудования. Платные пакеты Tesla подключаются отдельно. Проблема с картами или GPS? См. <a href="/ru/services/tesla-navigation-firmware/">настройку навигации Tesla</a>. При сбоях мультимедиа может понадобиться <a href="/ru/services/tesla-mcu-repair/">диагностика MCU</a>.</p>
-        @else
-          <p>Після виконання робіт перевіряємо підключення автомобіля та доступні йому функції. Відновлення сертифікатів не замінює ремонт обладнання й не додає платні пакети Tesla. Проблема з картами чи GPS? Дивіться <a href="/services/tesla-navigation-firmware/">налаштування навігації Tesla</a>. У разі збоїв мультимедіа може знадобитися <a href="/services/tesla-mcu-repair/">діагностика MCU</a>.</p>
-        @endif
-
-        <h3>{{ $isRu ? 'Что проверяем при выдаче автомобиля' : 'Що перевіряємо під час видачі автомобіля' }}</h3>
-        @if($isRu)
-          <p>С владельцем проверяем данные в Tesla App и отправляем команду. Смотрим на экране статус обновлений. Объясняем, что зависит от региона и подписки. Уточняем доступные функции и гарантию на работы.</p>
-        @else
-          <p>З власником перевіряємо дані в Tesla App і надсилаємо команду. Дивимося на екрані стан оновлень. Пояснюємо, що залежить від регіону й підписки. Уточнюємо доступні функції та гарантію на роботи.</p>
-        @endif
-        <h3>{{ $isRu ? 'Как восстанавливаем сертификаты' : 'Як відновлюємо сертифікати' }}</h3>
-
-        <ul class="service-final-list">
-          <li>@if($isRu) <strong>Запрос.</strong> Заказываем сертификаты для вашей Tesla. @else <strong>Запит.</strong> Замовляємо сертифікати для вашої Tesla. @endif</li>
-          <li>@if($isRu) <strong>Срок.</strong> Уточняем его после проверки и отправки запроса. @else <strong>Термін.</strong> Уточнюємо його після перевірки й надсилання запиту. @endif</li>
-          <li>@if($isRu) <strong>Связь.</strong> В день восстановления лучше приехать на СТО, где есть стабильный интернет. @else <strong>Зв’язок.</strong> У день відновлення краще приїхати на СТО, де є стабільний інтернет. @endif</li>
-          <li>@if($isRu) <strong>Адрес.</strong> Киев, ул. Коллекторная, 30. @else <strong>Адреса.</strong> Київ, вул. Колекторна, 30. @endif</li>
-          <li>@if($isRu) <strong>Проверка.</strong> Получив ответ, выполняем согласованные работы и проверяем связь с Tesla. @else <strong>Перевірка.</strong> Отримавши відповідь, виконуємо узгоджені роботи та перевіряємо зв’язок із Tesla. @endif</li>
-          <li>@if($isRu) <strong>Оборудование.</strong> Если нужен ремонт модема или другого блока, заранее согласуем цену и срок. @else <strong>Обладнання.</strong> Якщо потрібен ремонт модема чи іншого блока, заздалегідь узгодимо ціну й термін. @endif</li>
-        </ul>
-        <p>{{ $isRu ? 'Запись на проверку сертификатов по телефону' : 'Запис на перевірку за телефоном' }} <a href="tel:+380975120255">+38 (097) 512 02 55</a>.</p>
+        {!! $landing['html'] !!}
+        <div class="ncend">
+          <a href="#callForm">{{ $landing['cta'] }}</a>
+          <a href="{{ $isRu ? '/ru/services/' : '/services/' }}">{{ $isRu ? 'Все услуги' : 'Усі послуги' }} →</a>
+        </div>
       </div>
-    </div>
-  </div>
-
+      </div></div>
   <section class="reviews">
     <div class="container">
       <div class="reviews-head">
@@ -299,71 +254,7 @@
     </div>
   </section>
 
-  <section class="service-final">
-    <div class="container">
-      <div class="service-final-content">
-
-        <h2>{{ $isRu ? 'Официальное восстановление сертификатов Tesla через сервис Tesla' : 'Відновлення сертифікатів Tesla офіційно через сервіс Tesla' }}</h2>
-
-        @if($isRu)
-          <h3>Как понять, что в Tesla «слетели» сертификаты?</h3>
-          <p>Нет спутниковых карт или пробок, но маршрут строится и приложение работает? Проверьте доступность <a href="https://www.tesla.com/support/connectivity">Premium Connectivity</a> для машины и региона. Эти функции зависят от пакета подключения. Их исчезновение само по себе не подтверждает потерю сертификатов.</p>
-          <p>Для проверки связи с серверами Tesla полезно сопоставить два случая. Команды работают только через Wi-Fi? Проверим сотовую связь. Команды не проходят в обеих сетях? Проверьте, видна ли машина в аккаунте владельца. Сообщите, когда Tesla в последний раз получала обновления по воздуху.</p>
-          <h3>Почему Tesla App пишет Mobile Access Disabled?</h3>
-          <p>Такое сообщение появляется при отключённом мобильном доступе или в сервисном режиме. На автомобиле владельца проверьте, разрешён ли доступ в Controls → Safety → Allow Mobile Access. В некоторых версиях меню называется Safety &amp; Security.</p>
-          <p>Если Tesla ещё в сервисе, уточните, завершены ли работы.</p>
-          <h3>В приложении нет автомобиля после покупки. Поможет ли восстановление сертификатов?</h3>
-          <p>Сначала проверьте, в какой аккаунт вы вошли и оформлена ли передача автомобиля новому владельцу. У владельца есть доступ, а у водителя нет? Проверьте приглашение и права. Переоформление автомобиля и восстановление сертификатов решают разные задачи.</p>
-          <h3>Телефон открывает Tesla, но не запускает климат удалённо</h3>
-          <p>На моделях с Phone Key дверь может открываться по Bluetooth без интернета. Для проверки удалённой связи посмотрите, обновляется ли статус автомобиля в приложении вдали от него.</p>
-          <p>Если данные появляются только при подключении машины к Wi-Fi, проверяем <a href="/ru/services/tesla-sim-card-repair/">мобильную связь и SIM-карту</a>.</p>
-          <h3>Обновление Tesla зависло на 0%, 50% или 100%. Это сертификаты?</h3>
-          <p>Сам процент и скорость 0 B/s не указывают на причину. Запишите время, статус сети и точную надпись рядом с индикатором.</p>
-          <p>Если файл уже загружен и ошибка возникла при установке, проверяем <a href="/ru/services/firmware-auto/">прошивку и совместимость блоков</a>. Не прерывайте начавшуюся установку ради проверки сети.</p>
-          <h3>Что означают ошибки после импорта или замены MCU?</h3>
-          <p>Важно знать, работали ли приложение и обновления после ввоза и в какой момент пропала связь. Сбой после замены MCU или модема? Проверим связь с блоком и его настройки. Пригон из США и перерыв в обновлениях не доказывают сбой сертификатов.</p>
-          <h3>Нужно ли разбирать машину для восстановления сертификатов Tesla?</h3>
-          <p>Если проблема только в сертификатах, разборка блока и пайка не нужны. При отсутствии связи с модемом или MCU сначала определяем, доступен ли сам узел для проверки. Ремонт электроники не входит в программное восстановление.</p>
-          <h3>Сколько времени займёт официальный запрос?</h3>
-          <p>Для Model S, 3, X и Y из Европы и США уточняем срок ответа Tesla. Отдельно оцениваем время на СТО. До запроса согласуем цену, гарантию и список функций для проверки. Не планируйте поездку на СТО только по дате подачи запроса, дождитесь подтверждения готовности.</p>
-          <h3>Если машина долго была без связи, как проверить синхронизацию?</h3>
-          <p>Сравните время последнего обновления данных в приложении с моментом подключения машины к сети. Старая цифра заряда в телефоне может относиться к предыдущему сеансу. Сообщите, обновились ли сведения после восстановления сети и работает ли хотя бы одна удалённая команда.</p>
-          <p>Пароль от аккаунта и коды подтверждения для такой консультации не нужны.</p>
-          <h3>Как проверить результат перед покупкой Tesla?</h3>
-          <p>Попросите владельца показать время обновления статуса и отправить команду из приложения. Затем вместе откройте раздел Software на экране автомобиля. Уточните, какие блоки меняли.</p>
-          <p>Если сомнения остаются, согласуйте диагностику до сделки. Наличие конкретного OTA-релиза зависит от автомобиля и этапа распространения версии.</p>
-        @else
-          <h3>Як зрозуміти, що в Tesla «злетіли» сертифікати?</h3>
-          <p>Немає супутникових карт чи заторів, але маршрут і застосунок працюють? Перевірте доступність <a href="https://www.tesla.com/support/connectivity">Premium Connectivity</a> для авто й регіону. Ці функції залежать від пакета підключення. Їх зникнення саме по собі не підтверджує втрату сертифікатів.</p>
-          <p>Для перевірки зв’язку із серверами Tesla корисно порівняти дві ситуації. Команди працюють лише через Wi-Fi? Перевіримо мобільний зв’язок. Команди не працюють в обох мережах? Перевірте, чи видно авто в акаунті власника. Повідомте, коли Tesla востаннє отримувала бездротові оновлення.</p>
-          <h3>Чому Tesla App показує Mobile Access Disabled?</h3>
-          <p>Таке повідомлення з’являється, коли мобільний доступ вимкнено або автомобіль перебуває в сервісному режимі. На автомобілі власника перевірте, чи дозволено доступ у Controls → Safety → Allow Mobile Access.</p>
-          <p>У деяких версіях меню має назву Safety &amp; Security. Якщо Tesla ще в сервісі, уточніть, чи завершено роботи.</p>
-          <h3>Після купівлі в застосунку немає автомобіля. Чи допоможе відновлення сертифікатів?</h3>
-          <p>Спершу перевірте, у який обліковий запис ви ввійшли та чи оформлено передачу автомобіля новому власнику.</p>
-          <p>Якщо основний власник бачить машину, а другий водій ні, перевірте запрошення та права доступу. Переоформлення автомобіля й відновлення сертифікатів вирішують різні завдання.</p>
-          <h3>Телефон відкриває Tesla, але не вмикає клімат дистанційно</h3>
-          <p>На моделях із Phone Key двері можуть відчинятися через Bluetooth без інтернету. Відійдіть від авто й перевірте, чи оновлюються дані в застосунку.</p>
-          <p>Якщо дані з’являються лише після підключення машини до Wi-Fi, перевіряємо <a href="/services/tesla-sim-card-repair/">мобільний зв’язок і SIM-картку</a>.</p>
-          <h3>Оновлення Tesla зависло на 0%, 50% або 100%. Це сертифікати?</h3>
-          <p>Сам відсоток і швидкість 0 B/s не вказують на причину. Запишіть час, стан мережі й точний напис поруч з індикатором. Файл завантажився, але не встановлюється? Перевіримо <a href="/services/firmware-auto/">прошивку й сумісність блоків</a>. Не переривайте розпочате встановлення заради перевірки мережі.</p>
-          <h3>Що означають помилки після імпорту або заміни MCU?</h3>
-          <p>Важливо знати, чи працювали застосунок та оновлення після ввезення і в який момент зник зв’язок. Збій після заміни MCU чи модема? Перевіримо зв’язок із блоком і налаштування. Сам факт імпорту зі США чи тривала перерва між оновленнями не підтверджує несправність сертифікатів.</p>
-          <h3>Чи потрібно розбирати машину для відновлення сертифікатів Tesla?</h3>
-          <p>Якщо проблема лише в сертифікатах, розбирати блок і паяти не потрібно. За відсутності зв’язку з модемом чи MCU спочатку визначаємо, чи доступний сам вузол для перевірки. Ремонт електроніки не входить до програмного відновлення.</p>
-          <h3>Скільки часу займе офіційний запит?</h3>
-          <p>Для Model S, 3, X і Y з Європи та США уточнюємо термін відповіді Tesla. Окремо оцінюємо час на СТО.</p>
-          <p>Перед оформленням запиту узгоджуємо вартість, умови гарантії та перелік функцій, які зможемо перевірити. Не плануйте поїздку на СТО лише за датою подання запиту, дочекайтеся підтвердження готовності.</p>
-          <h3>Якщо машина довго була без зв’язку, як перевірити синхронізацію?</h3>
-          <p>Порівняйте час останнього оновлення даних у застосунку з моментом підключення машини до мережі. Застарілий показник заряду в телефоні може стосуватися попереднього сеансу. Повідомте, чи оновилися дані після відновлення мережі та чи працює хоча б одна дистанційна команда.</p>
-          <p>Пароль від облікового запису та коди підтвердження для такої консультації не потрібні.</p>
-          <h3>Як перевірити результат перед купівлею Tesla?</h3>
-          <p>Попросіть власника показати час оновлення стану й надіслати команду із застосунку. Далі разом відкрийте розділ Software на екрані автомобіля. Уточніть, які блоки замінювали.</p>
-          <p>Якщо сумніви залишаються, узгодьте діагностику до угоди. Доступність конкретного OTA-релізу залежить від автомобіля й етапу поширення версії.</p>
-        @endif
-      </div>
-    </div>
-  </section>
+  
 </section>
 
 @include('partials.service-related', ['serviceSlug' => 'vidnovlennya-sertyfikativ-tesla'])
