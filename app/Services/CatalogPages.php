@@ -30,7 +30,7 @@ final class CatalogPages
         return is_string($value) ? $value : $fallback;
     }
 
-    public static function read(SkladStorefrontClient $client, array $query, bool $json = false, ?string &$missingParent = null): array
+    public static function read(SkladStorefrontClient $client, array $query, bool $json = false, ?string &$missingParent = null, bool $prepare = false): array
     {
         $query = array_intersect_key($query, array_flip(self::FILTERS));
         $query += ['page' => 1, 'per_page' => self::SIZE, 'sort' => 'newest'];
@@ -110,7 +110,15 @@ final class CatalogPages
             Cache::put($key, $entry, $missing ? 60 : $retention);
             return $entry;
         };
-        $entry = StorefrontFill::read($key, self::FILL_LOCK, $current, $fill, 'Catalog');
+        // The maintenance command refreshes stale entries under the normal fill lock.
+        $read = $prepare ? static function () use ($current): ?array {
+            $entry = $current();
+            return ($entry['fresh_until'] ?? 0) > now()->getTimestamp() ? $entry : null;
+        } : $current;
+        $entry = StorefrontFill::read($key, self::FILL_LOCK, $read, $fill, 'Catalog');
+        if ($prepare && $read() === null) {
+            throw new RuntimeException('Catalog block was not retained.');
+        }
         if ($entry['fresh_until'] <= now()->getTimestamp() && !Cache::has($key.':backoff') && !StorefrontFill::refreshPaused()) {
             // Serve stale immediately. Only the first worker still seeing stale data refreshes it.
             \Illuminate\Support\defer(static function () use ($key, $current, $fill) {

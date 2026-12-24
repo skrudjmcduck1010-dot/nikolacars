@@ -20,7 +20,7 @@ final class ProductPayloadCache
      * @param  callable(): Response  $fetch
      * @param  list<int>  $notFoundStatuses
      */
-    public static function read(string $cacheKey, callable $fetch, array $notFoundStatuses = [404]): array
+    public static function read(string $cacheKey, callable $fetch, array $notFoundStatuses = [404], bool $prepare = false): array
     {
         // Legacy entries have a separate creation timestamp. New entries carry
         // it alongside the payload, so one read/write suffices for fresh cards.
@@ -48,7 +48,17 @@ final class ProductPayloadCache
             return $payload;
         };
 
-        $result = StorefrontFill::read($cacheKey, 35, static fn () => Cache::get($cacheKey), $fill, 'Product');
+        $read = static function () use ($cacheKey, $prepare): ?array {
+            $entry = Cache::get($cacheKey);
+            if ($prepare && ($entry['product_created'] ?? 0) + self::STOREFRONT_CACHE_FRESH_SECONDS <= now()->getTimestamp()) {
+                return null;
+            }
+            return $entry;
+        };
+        $result = StorefrontFill::read($cacheKey, 35, $read, $fill, 'Product');
+        if ($prepare && $read() === null) {
+            throw new RuntimeException('Product was not retained.');
+        }
 
         $needsRefresh = static fn (?array $entry): bool => (int) ($entry['product_created'] ?? Cache::get($createdKey, 0))
             + self::STOREFRONT_CACHE_FRESH_SECONDS <= now()->getTimestamp()
