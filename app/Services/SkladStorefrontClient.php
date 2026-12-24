@@ -159,7 +159,9 @@ class SkladStorefrontClient
             }
             throw $e;
         } finally {
-            $duration = round((hrtime(true) - $started) / 1_000_000);
+            $elapsed = hrtime(true) - $started;
+            CatalogTiming::current()?->warehouseRead($elapsed);
+            $duration = round($elapsed / 1_000_000);
             if ($duration >= 2000 || $status === null || $status >= 500) {
                 try {
                     if (isset($response)) {

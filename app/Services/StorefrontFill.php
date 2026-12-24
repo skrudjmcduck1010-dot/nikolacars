@@ -44,6 +44,9 @@ final class StorefrontFill
 
     public static function read(string $key, int $lease, callable $current, callable $fill, string $name, ?int $deadline = null): array
     {
+        if ($name === 'Catalog' && ($timing = CatalogTiming::current())) {
+            $current = static fn () => $timing->probe($current);
+        }
         if (($entry = $current()) !== null) {
             return $entry;
         }

@@ -18,6 +18,7 @@
   $selectedCategoryPathLabel = data_get(collect($selection['category_breadcrumbs'] ?? [])->last(), 'label', '');
   $currentPage = (int) ($pagination['page'] ?? 1);
   $lastPage = (int) ($pagination['last_page'] ?? 1);
+  $selectedSort = request('sort', 'newest');
   $sectionUrl = static function (string $model = '', string $category = '') use ($catalogBase): string {
     if ($model !== '' && $category !== '') return $catalogBase.'/'.$model.'/'.$category.'/';
     if ($model !== '') return $catalogBase.'/'.$model.'/';
@@ -42,12 +43,10 @@
       preg_replace('/\s*-\s*/u', '-', trim($matches[2])),
     ];
   };
-  $pageUrl = static function (int $page) use ($sectionUrl, $subcategoryUrl, $selectedModelSlug, $categorySlug, $categoryPathSlug): string {
-    $url = $categoryPathSlug !== ''
-      ? $subcategoryUrl($selectedModelSlug, $categoryPathSlug)
-      : $sectionUrl($selectedModelSlug, $categorySlug);
-    return $page > 1 ? $url.'?page='.$page : $url;
-  };
+  $pageBase = $categoryPathSlug !== ''
+    ? $subcategoryUrl($selectedModelSlug, $categoryPathSlug)
+    : $sectionUrl($selectedModelSlug, $categorySlug);
+  $pageUrl = static fn (int $page): string => $page > 1 ? $pageBase.'?page='.$page : $pageBase;
   $pageNumbers = collect([1, $lastPage, $currentPage - 50, $currentPage - 10,
     $currentPage - 2, $currentPage - 1, $currentPage, $currentPage + 1, $currentPage + 2,
     $currentPage + 10, $currentPage + 50])
@@ -116,10 +115,10 @@
           <h2 data-results-title>{{ $selectedCategoryPathLabel ?: ($selectedCategory ?: ($selectedModel ?: ($isRu ? 'Все запчасти' : 'Усі запчастини'))) }}</h2>
           <div class="parts-results-controls">
             <select class="parts-sort" name="sort" form="partsFilterForm" data-sort aria-label="{{ $isRu ? 'Сортировка' : 'Сортування' }}">
-              <option value="newest" @selected(request('sort', 'newest') === 'newest')>{{ $isRu ? 'Сначала новые' : 'Спочатку нові' }}</option>
-              <option value="price_asc" @selected(request('sort') === 'price_asc')>{{ $isRu ? 'Цена: по возрастанию' : 'Ціна: за зростанням' }}</option>
-              <option value="price_desc" @selected(request('sort') === 'price_desc')>{{ $isRu ? 'Цена: по убыванию' : 'Ціна: за спаданням' }}</option>
-              <option value="name" @selected(request('sort') === 'name')>{{ $isRu ? 'По названию' : 'За назвою' }}</option>
+              <option value="newest" @selected($selectedSort === 'newest')>{{ $isRu ? 'Сначала новые' : 'Спочатку нові' }}</option>
+              <option value="price_asc" @selected($selectedSort === 'price_asc')>{{ $isRu ? 'Цена: по возрастанию' : 'Ціна: за зростанням' }}</option>
+              <option value="price_desc" @selected($selectedSort === 'price_desc')>{{ $isRu ? 'Цена: по убыванию' : 'Ціна: за спаданням' }}</option>
+              <option value="name" @selected($selectedSort === 'name')>{{ $isRu ? 'По названию' : 'За назвою' }}</option>
             </select>
           </div>
         </div>

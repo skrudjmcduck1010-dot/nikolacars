@@ -19,13 +19,25 @@ final class PartsMenu
                 $models[$slug] = ['slug' => $slug, 'label' => trim($label)];
             }
         }
-        if ($models && Cache::get('parts-menu:'.$locale) !== array_values($models)) {
-            Cache::put('parts-menu:'.$locale, array_values($models), 604800);
+        $models = array_values($models);
+        $key = 'parts-menu:'.$locale;
+        if ($models && self::cached($key) !== $models && Cache::put($key, $models, 604800)) {
+            request()->attributes->set($key, $models);
         }
     }
 
     public static function models(string $locale): array
     {
-        return Cache::get('parts-menu:'.$locale) ?? Cache::get('parts-menu:'.($locale === 'ru' ? 'uk' : 'ru'), []);
+        return self::cached('parts-menu:'.$locale) ?? self::cached('parts-menu:'.($locale === 'ru' ? 'uk' : 'ru')) ?? [];
+    }
+
+    private static function cached(string $key): ?array
+    {
+        // Share hits and misses between the catalog, header and footer only for this request.
+        $attributes = request()->attributes;
+        if (!$attributes->has($key)) {
+            $attributes->set($key, Cache::get($key));
+        }
+        return $attributes->get($key);
     }
 }

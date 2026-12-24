@@ -6,6 +6,7 @@ use App\Services\ContactHours;
 use App\Services\SkladStorefrontClient;
 use App\Services\CatalogPath;
 use App\Services\CatalogPages;
+use App\Services\CatalogTiming;
 use App\Services\CatalogRoute;
 use App\Services\CatalogPageData;
 use App\Services\ProductPageData;
@@ -102,8 +103,10 @@ class PartsController extends Controller
         $catalogQuery = CatalogPath::expandedCatalogQuery($catalogQuery);
 
         try {
+            $timing = new CatalogTiming($request);
             $initialCatalog = CatalogPages::read($client, $catalogQuery, false, $parent);
             $initialCatalog = PublicCatalogProducts::listing($initialCatalog, $locale);
+            $timing->catalogReady();
         } catch (ConnectionException|RuntimeException $exception) {
             if ($exception instanceof HttpExceptionInterface) {
                 if ($exception->getStatusCode() === 404 && $categoryPathSlug !== '') {

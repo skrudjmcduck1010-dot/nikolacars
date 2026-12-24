@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Services\CatalogTiming;
 use App\Services\StorefrontFileStore;
 use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Routing\Events\PreparingResponse;
+use Illuminate\Routing\Events\ResponsePrepared;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
@@ -32,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(PreparingResponse::class, CatalogTiming::rendering(...));
+        Event::listen(ResponsePrepared::class, CatalogTiming::rendered(...));
+        Event::listen(RequestHandled::class, CatalogTiming::finish(...));
+
         // A failed warehouse read may still yield a cached 200. Count the final response separately.
         Event::listen(RequestHandled::class, static function (RequestHandled $event): void {
             if ($event->response->getStatusCode() !== 503) {
