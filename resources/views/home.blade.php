@@ -7,20 +7,19 @@
 @push('head')
   <link rel="preload" as="image" type="image/webp" href="{{ asset('images/hero/service.webp') }}" fetchpriority="high">
   <style>
-    .about-right a{color:#ad2020;text-decoration:underline;text-underline-offset:3px;font-weight:600}
     .home-hero-links{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:24px}.home-hero-links a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:4px}.home-hero-links a:focus-visible{outline:2px solid #fff;outline-offset:4px}
     .featured-parts{padding:72px 0;background:#f3f3f3}.featured-parts-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:28px}.featured-parts-kicker{color:#999;font-size:16px;margin-bottom:8px}.featured-parts-title{margin:0;color:#111;font-size:42px;line-height:1.05;font-weight:900;text-transform:uppercase}.featured-parts-all{color:#d62828;font-weight:800;text-decoration:none}.featured-parts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.featured-part{display:flex;min-width:0;flex-direction:column;overflow:hidden;border-radius:14px;background:#fff;color:#111;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.07);transition:transform .2s ease,box-shadow .2s ease}.featured-part:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.12)}.featured-part-image{aspect-ratio:1.35;background:#e7e7e7;overflow:hidden}.featured-part-image img{display:block;width:100%;height:100%;object-fit:cover}.featured-part-body{display:flex;flex:1;flex-direction:column;padding:16px}.featured-part-model{color:#999;font-size:12px}.featured-part-name{margin:7px 0 14px;font-size:16px;line-height:1.3;font-weight:800}.featured-part-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto}.featured-part-code{color:#777;font-size:12px}.featured-part-price{white-space:nowrap;color:#d62828;font-size:18px;font-weight:900}@media(max-width:1000px){.featured-parts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.featured-parts{padding:50px 0}.featured-parts-head{align-items:flex-start;flex-direction:column}.featured-parts-title{font-size:30px}.featured-parts-grid{grid-template-columns:1fr 1fr;gap:10px}.featured-part-body{padding:12px}.featured-part-name{font-size:14px}.featured-part-meta{align-items:flex-start;flex-direction:column;gap:5px}.featured-part-price{font-size:16px}}
   </style>
 @endpush
 
 @section('title', $isRu
-  ? 'Сервис Tesla в Киеве — запись на СТО | NikolaCars'
-  : 'Сервіс Tesla у Києві — запис на СТО | NikolaCars'
+  ? 'СТО Tesla в Киеве — сервис и ремонт Tesla | NikolaCars'
+  : 'СТО Tesla у Києві — сервіс та ремонт Tesla | NikolaCars'
 )
 
 @section('description', $isRu
-  ? 'СТО NikolaCars в Киеве, ул. Коллекторная, 30. Диагностика, ТО и ремонт Tesla Model 3, Y, S и X. Позвоните или оставьте номер для записи.'
-  : 'СТО NikolaCars у Києві, вул. Колекторна, 30. Діагностика, ТО та ремонт Tesla Model 3, Y, S і X. Зателефонуйте або залиште номер для запису.'
+  ? 'Сервис Tesla в Киеве: диагностика, ТО, ремонт батарей, электромоторов, подвески и электроники. СТО NikolaCars, ул. Коллекторная, 30. Запишитесь на ремонт Tesla.'
+  : 'Сервіс Tesla у Києві: діагностика, ТО, ремонт батарей, електромоторів, підвіски та електроніки. СТО NikolaCars, вул. Колекторна, 30. Запишіться на ремонт Tesla.'
 )
 
 @section('content')
@@ -44,7 +43,7 @@
               'image' => 'images/hero/service.webp',
               'service' => 'service',
               'title' => 'Сервис Tesla в Киеве — диагностика и ремонт',
-              'subtitle' => 'Model 3, Y, S и X · ул. Коллекторная, 30',
+              'subtitle' => 'СТО Tesla в Киеве — диагностика, ТО и ремонт',
             ],
             [
               'image' => 'images/hero/firmware.webp',
@@ -69,7 +68,7 @@
               'image' => 'images/hero/service.webp',
               'service' => 'service',
               'title' => 'Сервіс Tesla у Києві — діагностика та ремонт',
-              'subtitle' => 'Model 3, Y, S і X · вул. Колекторна, 30',
+              'subtitle' => 'СТО Tesla у Києві — діагностика, техобслуговування та ремонт',
             ],
             [
               'image' => 'images/hero/firmware.webp',
@@ -152,21 +151,13 @@
   <input type="hidden" name="slide_title" value="{{ $slide['title'] }}">
 
 
-                  @if($slide['service'] === 'service')
-                    <div class="call-form-title">{{ $isRu ? 'ЗАПИСЬ НА СТО' : 'ЗАПИС НА СТО' }}</div>
-                    <div class="call-form-desc">{{ $isRu
-                      ? 'Укажите имя и телефон. Мы перезвоним, чтобы уточнить, какая услуга нужна, и согласовать время визита.'
-                      : 'Вкажіть ім’я й телефон. Ми передзвонимо, щоб уточнити, яка послуга потрібна, і погодити час візиту.'
-                    }}</div>
-                  @else
-                    <div class="call-form-title">{{ $isRu ? 'ЗАКАЗАТЬ ЗВОНОК' : 'ЗАМОВИТИ ДЗВІНОК' }}</div>
+                  <div class="call-form-title">{{ $isRu ? 'ЗАКАЗАТЬ ЗВОНОК' : 'ЗАМОВИТИ ДЗВІНОК' }}</div>
                   <div class="call-form-desc">
                     {{ $isRu
                       ? 'Оставьте свои контактные данные — наш менеджер свяжется с вами и ответит на все вопросы.'
                       : "Залиште свої контактні дані, після чого наш менеджер зв'яжеться з Вами і відповість на всі запитання."
                     }}
                   </div>
-                  @endif
 
                   <div class="call-form-grid">
                     <input class="call-input"
@@ -225,27 +216,48 @@
 <section class="about">
   <div class="container about-inner">
     <div class="about-left">
-      <div class="about-kicker">{{ $isRu ? 'Как выбрать услугу' : 'Як вибрати послугу' }}</div>
-      <h2 class="about-title">{{ $isRu ? 'NikolaCars — СТО Tesla в Киеве' : 'NikolaCars — СТО Тесла у Києві' }}</h2>
+      <div class="about-kicker">{{ $isRu ? 'Идем в ногу со временем' : 'Йдемо в ногу з часом' }}</div>
+      <h2 class="about-title">{{ $isRu ? 'NikolaCars — СТО Tesla в Киеве' : 'NikolaCars - СТО Тесла в Києві' }}</h2>
       <div class="about-lines">
         <span></span><span></span>
       </div>
     </div>
 
     <div class="about-right">
-      @if($isRu)
-        <p>Если на экране появилось предупреждение, при записи укажите модель, год выпуска и текст сообщения. Разобраться в причине поможет <a href="/ru/services/tesla-computer-diagnostics/">компьютерная диагностика Tesla</a>.</p>
-        <p>Планируете ТО? Посмотрите, какие работы входят в <a href="/ru/services/tesla-service/">обслуживание Tesla</a>.</p>
-        <p>Если вопрос касается запаса хода или ошибок батареи, узнайте, как проходит <a href="/ru/services/tesla-battery-repair/">проверка высоковольтной батареи</a>.</p>
-        <p>Для Tesla из США можно отдельно проверить <a href="/ru/services/tesla-ccs-charge-port-repair/">совместимость с зарядкой CCS</a> и уточнить, как <a href="/ru/services/tesla-navigation-firmware/">настроить навигацию в Украине</a>.</p>
-        <p>Чтобы договориться о визите, позвоните по номеру <a href="tel:+380975120255">+38 (097) 512 02 55</a>. <a href="/ru/contacts/">Адрес и карта проезда</a>.</p>
-      @else
-        <p>Якщо на екрані з’явилося попередження, під час запису вкажіть модель, рік випуску й текст повідомлення. З’ясувати причину допоможе <a href="/services/tesla-computer-diagnostics/">комп’ютерна діагностика Tesla</a>.</p>
-        <p>Плануєте ТО? Перегляньте, які роботи входять до <a href="/services/tesla-service/">обслуговування Tesla</a>.</p>
-        <p>Якщо маєте питання щодо запасу ходу чи помилок батареї, дізнайтеся, як проходить <a href="/services/tesla-battery-repair/">перевірка високовольтної батареї</a>.</p>
-        <p>Для Tesla зі США можна окремо перевірити <a href="/services/tesla-ccs-charge-port-repair/">сумісність із заряджанням CCS</a> та дізнатися, як <a href="/services/tesla-navigation-firmware/">налаштувати навігацію в Україні</a>.</p>
-        <p>Щоб домовитися про візит, зателефонуйте за номером <a href="tel:+380975120255">+38 (097) 512 02 55</a>. <a href="/contacts/">Адреса й карта проїзду</a>.</p>
-      @endif
+      <p>
+        {{ $isRu
+          ? 'Добро пожаловать в NikolaCars — вашего надежного партнёра в мире технологий и инноваций для электромобилей Tesla.'
+          : 'Ласкаво просимо до Nikola Cars – вашого надійного партнера у світі технологій та інновацій для електричних автомобілів Tesla.'
+        }}
+      </p>
+
+      <p>
+        {{ $isRu
+          ? 'NikolaCars предоставляет полный спектр услуг по обслуживанию и покупке Tesla в Украине. Наша миссия — сделать вашу эксплуатацию электромобиля максимально удобной, безопасной и приятной.'
+          : 'NikolaCars надає всі можливі кваліфіковані послуги з обслуговування та продажу автомобілів Tesla в Україні. Наша місія – зробити вашу електромобільну подорож максимально зручною, безпечною і захопливою.'
+        }}
+      </p>
+
+      <p>
+        {{ $isRu
+          ? 'У нас вы получите диагностику, техобслуживание, ремонт, дооснащение и индивидуальный подход к вашему автомобилю. Наши специалисты постоянно обновляют знания и используют современное оборудование.'
+          : 'З NikolaCars ви отримаєте повний спектр послуг для автомобілів Tesla, включаючи технічне обслуговування, ремонт, модифікації та індивідуальний підхід до вашого транспортного засобу. Наші кваліфіковані та сертифіковані фахівці готові задовольнити навіть найвибагливіші потреби наших клієнтів.'
+        }}
+      </p>
+
+      <p>
+        {{ $isRu
+          ? 'Мы гордимся глубокой экспертизой в сфере Tesla и вниманием к деталям. Обращайтесь к нам по любым вопросам — поможем и подскажем.'
+          : 'Ми пишаємося нашою глибокою експертизою в галузі технологій Tesla. Наші фахівці постійно оновлюють свої знання, щоб бути в курсі останніх розробок та вдосконалень у світі електричних автомобілів.'
+        }}
+      </p>
+
+      <p>
+        {{ $isRu
+          ? 'Спасибо, что выбираете NikolaCars — вместе мы делаем будущее электромобильности комфортным и безопасным!'
+          : 'Дякуємо, що обрали Nikola Cars – разом ми робимо майбутнє електромобільності захопливим та безпечним!'
+        }}
+      </p>
     </div>
   </div>
 </section>
