@@ -117,7 +117,7 @@
             name="phone"
             id="phoneInput"
             value="+380"
-            pattern="^\+380(39|50|63|66|67|68|73|77|91|92|93|94|95|96|97|98|99)\d{7}$"
+            pattern="^\+380(39|50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$"
             maxlength="13"
             placeholder="+380XXXXXXXXX"
             required
@@ -177,7 +177,7 @@
     const phoneInput = document.getElementById('phoneInput');
 
     // UA phone: +380 + 9 digits (мобильные коды)
-    const uaPhoneRegex = /^\+380(39|50|63|66|67|68|73|77|91|92|93|94|95|96|97|98|99)\d{7}$/;
+    const uaPhoneRegex = /^\+380(39|50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/;
 
     function t(ru, uk) { return isRu ? ru : uk; }
 

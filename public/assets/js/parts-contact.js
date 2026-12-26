@@ -95,7 +95,7 @@
       status.hidden = false; status.textContent = message;
       status.toggleAttribute('data-error', error);
     };
-    if (!/^\+380(39|50|63|66|67|68|73|77|91|92|93|94|95|96|97|98|99)\d{7}$/.test(fullPhone)) {
+    if (!/^\+380(39|50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/.test(fullPhone)) {
       show(form.dataset.invalid, true); phone.focus(); return;
     }
     const page = location.origin + location.pathname;

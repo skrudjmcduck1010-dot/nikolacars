@@ -286,7 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const digits = phoneInput.value.replace(/\D/g, '');
     const fullPhone = '+380' + digits;
 
-    const uaPhoneRegex = /^\+380(39|50|63|66|67|68|73|77|91|92|93|94|95|96|97|98|99)\d{7}$/;
+    const uaPhoneRegex = /^\+380(39|50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/;
 
     if (!uaPhoneRegex.test(fullPhone)) {
       alert(@json($isRu ? 'Введите корректный украинский номер (9 цифр после +380)' : 'Введіть коректний український номер (9 цифр після +380)'));
