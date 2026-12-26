@@ -14,6 +14,7 @@ final class CatalogPages
     private const PAGES = 4; // The storefront API accepts at most 100 products.
     private const FILL_LOCK = 75; // Catalog, category index, then a possible legacy-path retry.
     private const BROWSE_TTL = 172800;
+    private const BROWSE_RESERVE = 21600;
     private const ROOT_REFRESH_AHEAD = 60;
 
     public const FILTERS = [
@@ -61,10 +62,11 @@ final class CatalogPages
         $family = 'storefront:pages:v2:'.hash('sha256', serialize($filters));
         $key = $family.':'.hash('sha256', serialize($query['page']));
         $versionKey = $family.':order';
-        $fetch = static function () use ($client, $query, $versionKey, $json): array {
+        $fetch = static function (?int &$status) use ($client, $query, $versionKey, $json): array {
             $observedVersion = self::orderVersion($versionKey);
             $response = $client->catalog($query);
-            StorefrontFill::observeStatus($response->status());
+            $status = $response->status();
+            StorefrontFill::observeStatus($status);
             $data = $response->json();
             if (in_array($response->status(), [404, 410, 422], true)) {
                 // A cached miss can outlive the category index used to resolve it.
@@ -85,40 +87,83 @@ final class CatalogPages
             $version = $data['pagination']['order_version'] ?? null;
             if (is_string($version)) {
                 // Keep the order guard longer than any surviving block, even on unchanged refreshes.
-                if (!Cache::put($versionKey, ['storefront_order' => 1, 'version' => $version], self::BROWSE_TTL + 3600)) {
+                if (!Cache::put($versionKey, ['storefront_order' => 1, 'version' => $version], self::BROWSE_TTL + self::BROWSE_RESERVE + 3600)) {
                     self::writeFailed('order');
                 }
             }
             return $data;
         };
 
-        // An updated block invalidates older neighbours even if their TTL has not elapsed.
-        $current = static function () use ($key, $versionKey): ?array {
+        [$fresh, $ttl, $reserve] = $grouped && ($query['q'] ?? '') === ''
+            ? [300, self::BROWSE_TTL, self::BROWSE_RESERVE] : [60, 300, 300];
+        // An updated block invalidates older neighbours, even during an outage.
+        $current = static function (bool $afterFailure = false) use ($key, $versionKey, $fresh, $ttl, $reserve, $page, $grouped, $prepare): ?array {
             $entry = Cache::get($key);
             $cached = $entry['data'] ?? null;
             $version = $cached['pagination']['order_version'] ?? null;
+            if (!is_array($cached) || !is_int($entry['fresh_until'] ?? null)) {
+                return CatalogTiming::miss($entry === null ? 'absent' : 'invalid');
+            }
             if (isset($cached['missing_status'])) {
-                return array_key_exists('missing_version', $cached) && ($entry['fresh_until'] ?? 0) > now()->timestamp
+                return !$afterFailure && array_key_exists('missing_version', $cached) && ($entry['fresh_until'] ?? 0) > now()->timestamp
                     && self::orderVersion($versionKey) === $cached['missing_version']
                     ? $entry : CatalogTiming::miss('negative');
             }
-            if ($cached === null) {
-                return CatalogTiming::miss($entry === null ? 'absent' : 'invalid');
+            if (!is_array($cached['products'] ?? null) || !is_numeric($cached['pagination']['total'] ?? null)
+                || ($version !== null && !is_string($version))) {
+                return CatalogTiming::miss('invalid');
             }
-            return self::orderVersion($versionKey, $version) === $version ? $entry : CatalogTiming::miss('order_changed');
+            // Keep the existing on-disk format and absolute expiry. Never renew a failed read.
+            $age = now()->timestamp - ($entry['fresh_until'] ?? 0) + $fresh;
+            if ($age < $ttl) {
+                if ($afterFailure) {
+                    return null;
+                }
+                return self::orderVersion($versionKey, $version) === $version ? $entry : CatalogTiming::miss('order_changed');
+            }
+            $offset = $grouped ? (($page - 1) % self::PAGES) * self::SIZE : 0;
+            if ($prepare || $age >= $ttl + $reserve || !is_string($version) || $version === ''
+                || !is_array($cached['products'][$offset] ?? null)
+                || (!$afterFailure && Cache::get($key.':backoff') !== 'transient')) {
+                return CatalogTiming::miss('expired');
+            }
+            return self::orderVersion($versionKey) === $version ? $entry : CatalogTiming::miss('order_changed');
         };
-        [$fresh, $ttl] = $grouped && ($query['q'] ?? '') === '' ? [300, 86400] : [60, 300];
-        $fill = static function (?array $earlyBlock = null) use ($fetch, $key, $fresh, $ttl): array {
-            if (Cache::has($key.':backoff')) {
-                throw new RuntimeException('Catalog block temporarily unavailable.');
+        $emergency = static function (?int $status, bool $waitExpired = false) use ($current, $fresh, $key, $prepare): ?array {
+            // A waiter must not override a permanent error reported by the owner.
+            if ($prepare || ($waitExpired && Cache::has($key.':backoff')) || ($backup = $current(true)) === null) {
+                return null;
             }
             try {
-                $data = $fetch();
-            } catch (HttpResponseException $e) {
-                throw $e;
+                Log::info('Catalog emergency copy served.', [
+                    'status' => $status, 'age_seconds' => now()->timestamp - $backup['fresh_until'] + $fresh,
+                ] + ($waitExpired ? ['reason' => 'fill_timeout'] : [])
+                    + ($status === 503 ? SkladStorefrontClient::failureContext() : []));
+            } catch (\Throwable) {
+                // Diagnostics cannot make a usable catalog unavailable.
+            }
+            // Local flag only. Never refresh a reserve while another worker owns the key.
+            $backup['emergency'] = true;
+            return $backup;
+        };
+        $fill = static function (?array $earlyBlock = null) use ($fetch, $key, $fresh, $ttl, $reserve, $emergency): array {
+            if (Cache::has($key.':backoff')) {
+                SkladStorefrontClient::markBackoff('catalog');
+                throw new RuntimeException('Catalog block temporarily unavailable.');
+            }
+            $status = null;
+            try {
+                $data = $fetch($status);
             } catch (ConnectionException|RuntimeException $e) {
-                // Never replace or extend the last successful block on a failed refresh.
-                Cache::put($key.':backoff', true, 30);
+                $transient = $e instanceof ConnectionException || in_array($status, [408, 429], true)
+                    || ($status >= 500 && $status < 600);
+                if ($e instanceof HttpResponseException && !$transient) {
+                    throw $e;
+                }
+                Cache::put($key.':backoff', $transient ? 'transient' : true, 30);
+                if ($transient && ($backup = $emergency($status)) !== null) {
+                    return $backup;
+                }
                 throw $e;
             }
             $missing = isset($data['missing_status']);
@@ -130,8 +175,7 @@ final class CatalogPages
             // A stable prefix lets the pruner identify only our expired blocks
             // without loading or decoding the entire catalog response.
             $entry = ['storefront_page' => 1, 'fresh_until' => now()->getTimestamp() + ($missing ? 60 : $fresh), 'data' => $data];
-            $retention = $ttl === 86400 ? self::BROWSE_TTL : $ttl;
-            if (!Cache::put($key, $entry, $missing ? 60 : $retention)) {
+            if (!Cache::put($key, $entry, $missing ? 60 : $ttl + $reserve)) {
                 self::writeFailed('block');
             }
             return $entry;
@@ -141,7 +185,8 @@ final class CatalogPages
             $entry = $current();
             return ($entry['fresh_until'] ?? 0) > now()->getTimestamp() ? $entry : null;
         } : $current;
-        $entry = StorefrontFill::read($key, self::FILL_LOCK, $read, $fill, 'Catalog');
+        $entry = StorefrontFill::read($key, self::FILL_LOCK, $read, $fill, 'Catalog',
+            onTimeout: static fn () => $emergency(null, true));
         if ($prepare && $read() === null) {
             throw new RuntimeException('Catalog block was not retained.');
         }
@@ -154,7 +199,7 @@ final class CatalogPages
         $due = static fn (array $block): bool => !isset($block['data']['missing_status'])
             && $block['fresh_until'] <= now()->getTimestamp() + $ahead
             && !Cache::has($key.':backoff') && !StorefrontFill::refreshPaused();
-        if (!$prepare && $due($entry)) {
+        if (!$prepare && !isset($entry['emergency']) && $due($entry)) {
             CatalogTiming::current()?->scheduled($entry['fresh_until'] > now()->timestamp);
             \Illuminate\Support\defer(static function () use ($key, $current, $fill, $due) {
                 StorefrontFill::refresh($key, self::FILL_LOCK, static function () use ($current, $fill, $due) {

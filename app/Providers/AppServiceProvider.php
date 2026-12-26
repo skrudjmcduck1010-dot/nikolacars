@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\TimedStartSession;
 use App\Services\CatalogRequestTiming;
 use App\Services\CatalogTiming;
+use App\Services\SkladStorefrontClient;
 use App\Services\StorefrontFileStore;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Foundation\Http\Events\RequestHandled;
@@ -67,7 +68,7 @@ class AppServiceProvider extends ServiceProvider
                     'duration_ms' => defined('LARAVEL_START')
                         ? (int) round((microtime(true) - LARAVEL_START) * 1000)
                         : null,
-                ]);
+                ] + SkladStorefrontClient::failureContext($request));
             } catch (\Throwable) {
                 // A logging failure must not replace the response or its Retry-After header.
             }

@@ -27,6 +27,7 @@ final class ProductPayloadCache
         $createdKey = 'illuminate:cache:flexible:created:'.$cacheKey;
         $fill = static function () use ($fetch, $notFoundStatuses, $cacheKey): array {
             if (Cache::has($cacheKey.':backoff')) {
+                SkladStorefrontClient::markBackoff('product');
                 throw new RuntimeException('Product temporarily unavailable.');
             }
             try {

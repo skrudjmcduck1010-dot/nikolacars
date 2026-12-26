@@ -42,7 +42,7 @@ final class StorefrontFill
         });
     }
 
-    public static function read(string $key, int $lease, callable $current, callable $fill, string $name, ?int $deadline = null): array
+    public static function read(string $key, int $lease, callable $current, callable $fill, string $name, ?int $deadline = null, ?callable $onTimeout = null): array
     {
         if ($name === 'Catalog' && ($timing = CatalogTiming::current())) {
             $current = static fn () => $timing->probe($current);
@@ -73,10 +73,17 @@ final class StorefrontFill
         if (($entry = $current()) !== null) {
             return $entry;
         }
-        Log::warning('Storefront cache wait exhausted.', [
-            'type' => $name, 'key_hash' => substr(hash('sha256', $key), 0, 16),
-            'wait_ms' => (int) ((hrtime(true) - $start) / 1000000),
-        ]);
+        try {
+            Log::warning('Storefront cache wait exhausted.', [
+                'type' => $name, 'key_hash' => substr(hash('sha256', $key), 0, 16),
+                'wait_ms' => (int) ((hrtime(true) - $start) / 1000000),
+            ]);
+        } catch (\Throwable) {
+            // A logging outage must not prevent the final read or replace the timeout.
+        }
+        if ($onTimeout !== null && ($entry = $onTimeout()) !== null) {
+            return $entry;
+        }
         throw new RuntimeException($name.' cache fill timed out.');
     }
 

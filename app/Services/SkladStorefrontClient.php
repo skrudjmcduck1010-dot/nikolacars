@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -11,6 +12,36 @@ use RuntimeException;
 
 class SkladStorefrontClient
 {
+    private const FAILURE = 'storefront.failure';
+
+    // Internal request attributes only. Never take identifiers from incoming headers.
+    public static function failureContext(?Request $request = null): array
+    {
+        try {
+            $context = ($request ?? request())->attributes->get(self::FAILURE);
+            if (!is_array($context)) {
+                return [];
+            }
+            if (in_array($context['cache_backoff'] ?? null, ['catalog', 'product'], true)) {
+                return ['cache_backoff' => $context['cache_backoff']];
+            }
+            $id = $context['warehouse_503_id'] ?? null;
+            return is_string($id) && preg_match('/^[a-f0-9]{16}$/D', $id)
+                ? ['warehouse_503_id' => $id] : [];
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    public static function markBackoff(string $type): void
+    {
+        try {
+            request()->attributes->set(self::FAILURE, ['cache_backoff' => $type]);
+        } catch (\Throwable) {
+            // No HTTP request is required for command-line cache preparation.
+        }
+    }
+
     // Reuse the taxonomy consulted for the missing path. Never fetch a second index.
     public function indexedParent(string $locale, string $model, string $path): ?string
     {
@@ -167,6 +198,20 @@ class SkladStorefrontClient
                     if (isset($response)) {
                         $stats = $response->handlerStats();
                     }
+                    $extra = [];
+                    if ($status === 503) {
+                        try {
+                            $extra['warehouse_503_id'] = bin2hex(random_bytes(8));
+                            request()->attributes->set(self::FAILURE, $extra);
+                        } catch (\Throwable) {
+                            // Still record the upstream response if correlation is unavailable.
+                        }
+                        try {
+                            $extra += self::unavailableDetails($response);
+                        } catch (\Throwable) {
+                            $extra['response_marker'] = 'inspection_failed';
+                        }
+                    }
                     Log::warning('Warehouse read slow or failed.', [
                         'endpoint' => preg_replace('~/[0-9]+~', '/{id}', $path),
                         'status' => $status,
@@ -174,12 +219,52 @@ class SkladStorefrontClient
                         'page' => is_numeric($query['page'] ?? null) ? (int) $query['page'] : null,
                         'per_page' => is_numeric($query['per_page'] ?? null) ? (int) $query['per_page'] : null,
                         'duration_ms' => $duration,
-                    ] + self::readTimings($stats, (string) ($response ?? null)?->header('Server-Timing')));
+                    ] + self::readTimings($stats, (string) ($response ?? null)?->header('Server-Timing')) + $extra);
                 } catch (\Throwable) {
                     // Logging must not turn a successful read into a failed request.
                 }
             }
         }
+    }
+
+    // Record observable signals only. A proxy can replace both headers and body.
+    private static function unavailableDetails(Response $response): array
+    {
+        $mime = strtolower(trim(explode(';', (string) $response->header('Content-Type'), 2)[0]));
+        $retry = trim((string) $response->header('Retry-After'));
+        $stream = $response->toPsrResponse()->getBody();
+        $details = [
+            'response_type' => match ($mime) {
+                'application/json', 'application/problem+json' => 'json',
+                'text/html' => 'html',
+                'text/plain' => 'text',
+                default => 'other',
+            },
+            'response_bytes' => $stream->getSize(),
+            'retry_after_seconds' => preg_match('/^[0-9]{1,8}$/D', $retry) ? (int) $retry : null,
+            'has_retry_after' => $retry !== '',
+            'has_cloudflare_ray' => (string) $response->header('CF-Ray') !== '',
+            'has_litespeed_header' => stripos((string) $response->header('Server'), 'LiteSpeed') !== false,
+        ];
+        if ($stream->isSeekable() && $stream->isReadable()) {
+            $position = $stream->tell();
+            try {
+                $stream->rewind();
+                $prefix = strtolower($stream->read(4096));
+                $details['response_marker'] = match (true) {
+                    str_contains($prefix, 'resource limit is reached'),
+                    str_contains($prefix, 'resource limit reached') => 'resource_limit',
+                    str_contains($prefix, 'maintenance') => 'maintenance',
+                    str_contains($prefix, 'too many connections') => 'connection_limit',
+                    str_contains($prefix, 'service unavailable') => 'service_unavailable',
+                    default => 'unknown',
+                };
+            } finally {
+                $stream->seek($position);
+            }
+        }
+
+        return $details;
     }
 
     private static function readTimings(array $stats, string $header): array
