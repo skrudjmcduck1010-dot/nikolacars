@@ -36,7 +36,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let searchSuggestionProducts = [];
   let searchSuggestionTotal = 0;
 
-  const money = value => `${new Intl.NumberFormat(root.dataset.locale === 'ru' ? 'ru-UA' : 'uk-UA', { maximumFractionDigits: 0 }).format(value)} ${t.uah}`;
+  const priceFormat = new Intl.NumberFormat(root.dataset.locale === 'ru' ? 'ru-UA' : 'uk-UA', { maximumFractionDigits: 0 });
+  const money = value => `${priceFormat.format(value)} ${t.uah}`;
   const hasPrice = product => Number(product?.price_uah) > 0;
   const priceLabel = product => hasPrice(product)
     ? money(product.price_uah)
@@ -82,6 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.categorySlug = data.selection?.category_slug || state.categorySlug;
     state.categoryPath = data.selection?.category_path ?? state.categoryPath;
     state.categoryPathSlug = data.selection?.category_path_slug ?? state.categoryPathSlug;
+    const retained = append ? state.products.length : 0;
     state.products = append ? [...state.products, ...(data.products || [])] : (data.products || []);
     state.total = data.pagination?.total || 0;
     if (!append && state.q !== trackedSearch) {
@@ -90,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     state.page = data.pagination?.page || state.page;
     state.lastPage = data.pagination?.last_page || 1;
-    render(initial);
+    render(initial, retained);
   }
 
   async function loadCatalog(append = false) {
@@ -144,6 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const searchSuggestions = $('[data-search-suggestions]');
 
   function hideSearchSuggestions() {
+    searchInput.removeAttribute('aria-activedescendant');
     searchSuggestions.hidden = true;
     searchSuggestions.innerHTML = '';
     searchInput.setAttribute('aria-expanded', 'false');
@@ -154,13 +157,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!products.length) {
       searchSuggestions.innerHTML = `<div class="parts-search-empty">${escapeHtml(t.searchEmpty)}</div>`;
     } else {
-      const productRows = products.map(product => {
+      const productRows = products.map((product, index) => {
         const imageUrl = product.thumbnail_url || product.image_url;
         const imageWidth = Number(product.thumbnail_width || 360);
         const imageHeight = Number(product.thumbnail_height || 300);
         const productUrl = `${root.dataset.productBase}/${product.url_slug || product.id}/`;
         const codes = [product.display_part_number || product.part_number, product.sku].filter(Boolean).join(' · ');
-        return `<a href="${productUrl}" class="parts-search-suggestion" role="option">
+        return `<a href="${productUrl}" class="parts-search-suggestion" id="parts-option-${index}" role="option" aria-selected="false">
           <span class="parts-search-suggestion-image ${imageUrl ? '' : 'no-image'}">
             ${imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="" width="${imageWidth}" height="${imageHeight}" loading="lazy" decoding="async" onerror="this.parentElement.classList.add('no-image');this.remove()">` : ''}
             <span>N</span>
@@ -178,6 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : '';
       searchSuggestions.innerHTML = productRows + progress;
     }
+    searchInput.removeAttribute('aria-activedescendant');
     searchSuggestions.hidden = false;
     searchSuggestions.scrollTop = previousScrollTop;
     searchInput.setAttribute('aria-expanded', 'true');
@@ -240,7 +244,10 @@ document.addEventListener('DOMContentLoaded', () => {
       hideSearchSuggestions();
       return;
     }
-    if (query !== searchSuggestionQuery) hideSearchSuggestions();
+    if (query !== searchSuggestionQuery) {
+      searchAbort?.abort();
+      hideSearchSuggestions();
+    }
     searchTimer = setTimeout(() => loadSearchSuggestions(query, 1, false), 300);
   }
 
@@ -258,10 +265,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (needsReload) loadCatalog();
   }
 
-  function render(initial = false) {
-    renderModels();
-    renderCategories();
-    if (!initial || !reuseProductCards()) renderProducts();
+  function render(initial = false, retained = 0) {
+    // Blade already rendered the selected models and navigation from this payload.
+    if (!initial) renderModels();
+    if (!initial || !state.navigation) renderCategories();
+    if (!initial || !reuseProductCards()) renderProducts(retained);
     renderPagination();
     $('[data-model-total]').textContent = state.categories.reduce((sum, item) => sum + Number(item.count), 0);
     const selectedCategory = state.categoryPath.split(' / ').filter(Boolean).pop() || state.category;
@@ -389,9 +397,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
+  const cartIds = () => new Set(cart.map(item => item.id));
   function syncCartButtons() {
+    const ids = cartIds();
     for (const button of $$('[data-products] [data-add-cart]')) {
-      const added = cart.some(item => item.id === Number(button.dataset.addCart));
+      const added = ids.has(Number(button.dataset.addCart));
       button.classList.toggle('added', added);
       button.title = added ? t.inCart : t.toCart;
       button.setAttribute('aria-label', button.title);
@@ -416,14 +426,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event.target.matches('.part-image img')) recoverImage(event.target);
   }, true);
 
-  function renderProducts() {
-    $('[data-products]').innerHTML = state.products.map((product, index) => {
-      const inCart = cart.some(item => item.id === product.id);
+  function renderProducts(retained = 0) {
+    const grid = $('[data-products]');
+    // Only reuse the previous page after the catalog order version check.
+    if (grid.childElementCount !== retained) retained = 0;
+    const ids = cartIds();
+    const firstPhoto = state.products.findIndex(item => item.thumbnail_url || item.image_url);
+    const html = state.products.slice(retained).map((product, offset) => {
+      const index = retained + offset;
+      const inCart = ids.has(product.id);
       const isSold = product.availability_status === 'sold';
+      const preview = product.thumbnail_url && product.thumbnail_url !== product.image_url;
+      const priority = index === firstPhoto ? 'high' : (index >= 3 || !preview ? 'low' : 'auto');
       const imageUrl = product.thumbnail_url || product.image_url;
       const imageWidth = Number(product.thumbnail_width || 360);
       const imageHeight = Number(product.thumbnail_height || 300);
-      const image = imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(imageAlt(product))}" width="${imageWidth}" height="${imageHeight}" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async"${index === 0 ? ' fetchpriority="high"' : ''}>` : '';
+      const image = imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(imageAlt(product))}" width="${imageWidth}" height="${imageHeight}" loading="${index === firstPhoto ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${priority}">` : '';
       const productUrl = `${root.dataset.productBase}/${product.url_slug || product.id}/`;
       return `<article class="part-card ${isSold ? 'is-sold' : ''}">
         <a href="${productUrl}" class="part-image ${image ? '' : 'no-image'}">${image}<span>NIKOLACARS</span>${isSold ? `<b class="part-sold-badge">${escapeHtml(t.sold)}</b>` : ''}</a>
@@ -436,20 +454,20 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="part-stock ${isSold ? 'is-sold' : ''}">${isSold ? escapeHtml(t.sold) : `${t.inStock}: ${product.quantity}`}</div>
             </div>
             ${hasPrice(product) && !isSold ? `<button type="button" class="add-cart ${inCart ? 'added' : ''}" data-add-cart="${product.id}" aria-label="${inCart ? t.inCart : t.toCart}" title="${inCart ? t.inCart : t.toCart}">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"></path>
-                <circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle>
-              </svg>
+              <svg width="25" height="25" aria-hidden="true" focusable="false"><use href="#nc-parts-cart"/></svg>
             </button>` : ''}
           </div>
         </div>
       </article>`;
     }).join('');
+    if (retained) grid.insertAdjacentHTML('beforeend', html);
+    else grid.innerHTML = html;
   }
 
   function renderCart() {
+    const count = cart.reduce((sum, item) => sum + item.quantity, 0);
     $$('[data-cart-count]').forEach(element => {
-      element.textContent = cart.reduce((sum, item) => sum + item.quantity, 0);
+      element.textContent = count;
     });
     window.dispatchEvent(new Event('nc:cart-updated'));
     $('[data-cart-empty]').hidden = cart.length > 0;
@@ -531,9 +549,29 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   searchInput.addEventListener('focus', scheduleSearchSuggestions);
   searchInput.addEventListener('keydown', event => {
+    if (!searchSuggestions.hidden && ['ArrowUp','ArrowDown','Enter'].includes(event.key)) {
+      const options = $$('[role="option"]', searchSuggestions);
+      const active = options.findIndex(option => option.getAttribute('aria-selected') === 'true');
+      if (event.key === 'Enter') {
+        if (active < 0 || event.isComposing) return;
+        event.preventDefault();
+        options[active].click();
+        return;
+      }
+      if (!options.length) return;
+      event.preventDefault();
+      const next = event.key === 'ArrowDown' ? Math.min(active + 1, options.length - 1)
+        : active < 0 ? options.length - 1 : Math.max(active - 1, 0);
+      options[active]?.setAttribute('aria-selected', 'false');
+      options[next].setAttribute('aria-selected', 'true');
+      searchInput.setAttribute('aria-activedescendant', options[next].id);
+      options[next].scrollIntoView({block:'nearest'});
+    }
     if (event.key === 'Escape') {
+      if (!searchSuggestions.hidden) event.preventDefault();
+      clearTimeout(searchTimer);
+      searchAbort?.abort();
       hideSearchSuggestions();
-      searchInput.blur();
     }
   });
   searchSuggestions.addEventListener('scroll', () => {

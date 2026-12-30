@@ -1,5 +1,6 @@
 @extends('layouts.parts')
 
+@section('partsStyles', 'assets/css/parts-product.css')
 @section('content')
 @php
   $isRu = $locale === 'ru';
@@ -24,11 +25,19 @@
     $images = $images->take(1);
     $imageItems = $imageItems->take(1);
     $product['images'] = $images->all();
-    $product['image_items'] = $imageItems->all();
   }
+  // The warehouse can return the same intrinsic width for two resize limits.
+  $imageItems = $imageItems->map(function ($item) {
+    $item['variants'] = collect($item['variants'] ?? [])
+      ->filter(fn ($v) => is_array($v) && !empty($v['url']) && (int) ($v['width'] ?? 0) > 0 && (int) ($v['height'] ?? 0) > 0)
+      ->sortBy('width')->unique('width')->values()->all();
+    return $item;
+  });
+  $product['image_items'] = $imageItems->all();
   $mainImageItem = $imageItems->first() ?? [];
-  $mainVariants = collect($mainImageItem['variants'] ?? [])->filter(fn ($variant) => !empty($variant['url']) && !empty($variant['width']));
-  $mainDisplayVariant = $mainVariants->sortByDesc('width')->first();
+  $mainVariants = collect($mainImageItem['variants'] ?? []);
+  $mainDisplayVariant = $mainVariants->last();
+  $gallerySizes = '(max-width: 620px) calc(100vw - 20px), (max-width: 800px) calc(100vw - 32px), (max-width: 862px) calc(100vw - 402px), (max-width: 1212px) calc(57.5vw - 35.65px), 662px';
   $mainDisplayUrl = $mainDisplayVariant['url'] ?? ($mainImageItem['url'] ?? $images->first());
   $mainSrcset = $mainVariants->map(fn ($variant) => $variant['url'].' '.$variant['width'].'w')->implode(', ');
   $similarProducts = collect($product['similar_products'] ?? []);
@@ -64,9 +73,15 @@
     ->unique(fn ($breadcrumb, $index) => $categoryBreadcrumbUrl($breadcrumb, $index))
     ->values();
 @endphp
+@if($images->isNotEmpty() && $mainDisplayUrl)
+  @push('catalog-image')
+    <link rel="preload" as="image" href="{{ $mainDisplayUrl }}" fetchpriority="high"
+          @if($mainSrcset !== '') imagesrcset="{{ $mainSrcset }}" imagesizes="{{ $gallerySizes }}" @endif>
+  @endpush
+@endif
 <main class="product-page">
   <div class="parts-container">
-    <nav class="product-breadcrumbs">
+    <nav class="product-breadcrumbs" aria-label="{{ $isRu ? 'Путь к товару' : 'Шлях до товару' }}">
       <a class="breadcrumb-desktop-only" href="{{ $catalogUrl }}">{{ $isRu ? 'Запчасти' : 'Запчастини' }}</a>
       <span class="breadcrumb-desktop-only">›</span>
       <a href="{{ $catalogUrl.($product['model_slug'] ?? '').'/' }}">{{ $product['catalog_model'] ?? $product['model'] ?? '' }}</a>
@@ -138,5 +153,7 @@
 
 @push('scripts')
 <script>window.productPageConfig = @json(['catalogUrl' => $catalogUrl]);</script>
-<script src="{{ asset('assets/js/parts-product.js') }}?v=cart-storage-v1" defer></script>
+@endpush
+@push('catalog-scripts')
+<script src="{{ \App\Services\VersionedAsset::url('assets/js/parts-product.min.js') }}" defer></script>
 @endpush

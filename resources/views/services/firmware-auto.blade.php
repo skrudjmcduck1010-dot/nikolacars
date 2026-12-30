@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('serviceHero', '/assets/img/slider/firmware-auto.webp')
 
 @php
   $isRu = (($locale ?? 'uk') === 'ru');
@@ -18,7 +19,7 @@
 <section class="service-hero">
   <div class="hero-wrap">
     <div class="service-hero-slider" aria-label="Hero">
-      <div class="service-hero-slide" style="background: url('/assets/img/slider/firmware-auto.webp') center/cover no-repeat, #000;">
+      <div class="service-hero-slide" style="background: url('@yield('serviceHero')') center/cover no-repeat, #000;">
         <div class="service-hero-inner">
           <div class="service-hero-content">
 
@@ -121,7 +122,7 @@
 
             <div class="review-person">
               <div class="review-avatar">
-                <img src="/images/reviews/egor.jpg" alt="Егор Титов">
+                @include('partials.service-avatar', ['avatar' => 'egor', 'alt' => 'Егор Титов'])
               </div>
               <div class="review-meta">
                 <div class="review-name">ЕГОР ТИТОВ</div>
@@ -142,7 +143,7 @@
 
             <div class="review-person">
               <div class="review-avatar">
-                <img src="/images/reviews/yula.jpg" alt="Юла">
+                @include('partials.service-avatar', ['avatar' => 'yula', 'alt' => 'Юла'])
               </div>
               <div class="review-meta">
                 <div class="review-name">ЮЛА</div>
@@ -166,7 +167,7 @@
 
             <div class="review-person">
               <div class="review-avatar">
-                <img src="/images/reviews/yuriy.jpg" alt="Юрій">
+                @include('partials.service-avatar', ['avatar' => 'yuriy', 'alt' => 'Юрій'])
               </div>
               <div class="review-meta">
                 <div class="review-name">ЮРІЙ</div>
@@ -190,7 +191,7 @@
 
             <div class="review-person">
               <div class="review-avatar">
-                <img src="/images/reviews/denis.jpg" alt="Денис Б">
+                @include('partials.service-avatar', ['avatar' => 'denis', 'alt' => 'Денис Б'])
               </div>
               <div class="review-meta">
                 <div class="review-name">ДЕНИС Б</div>
@@ -252,7 +253,7 @@
 
       {{-- RIGHT --}}
       <div class="contacts-map">
-        <iframe
+        <iframe title="{{ $isRu ? 'Расположение СТО NikolaCars на карте Киева' : 'Розташування СТО NikolaCars на карті Києва' }}"
           src="https://www.google.com/maps?q=Київ,+вулиця+Колекторна,+30&output=embed"
           loading="lazy"
           referrerpolicy="no-referrer-when-downgrade">

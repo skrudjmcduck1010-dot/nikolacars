@@ -3,22 +3,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!dataElement) return;
 
   const product = JSON.parse(dataElement.textContent);
-  const productDetail = document.querySelector('.product-detail');
-  const productInfo = productDetail?.querySelector('.product-info');
-  const productHeading = productDetail?.querySelector('.product-heading');
-  if (productDetail && productInfo && productHeading) {
-    const headingLayout = window.matchMedia('(max-width: 800px)');
-    const updateHeading = () => {
-      (headingLayout.matches ? productDetail : productInfo).prepend(productHeading);
-    };
-    updateHeading();
-    headingLayout.addEventListener('change', updateHeading);
-  }
   const soldSpecifications = document.querySelector('[data-sold-specifications]');
   if (soldSpecifications) {
     const mobileLayout = window.matchMedia('(max-width: 800px)');
     const updateSpecifications = () => { soldSpecifications.open = !mobileLayout.matches; };
-    updateSpecifications();
     mobileLayout.addEventListener('change', updateSpecifications);
   }
   const addButton = document.querySelector('[data-product-add]');
@@ -27,6 +15,23 @@ document.addEventListener('DOMContentLoaded', () => {
     ...(product.similar_products || []),
     ...(product.subcategory_products || [])
   ];
+  // Keep recommendations out of the main gallery and defer offscreen backgrounds.
+  const photos = document.querySelectorAll('.product-recommendations [data-photo]');
+  const showPhoto = link => {
+    link.style.backgroundImage = link.style.getPropertyValue('--part-photo');
+    link.style.removeProperty('--part-photo');
+  };
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        showPhoto(entry.target);
+      }
+    }, { rootMargin: '300px 0px' });
+    photos.forEach(link => observer.observe(link));
+  } else photos.forEach(showPhoto);
+
   const cartProduct = { ...product };
   delete cartProduct.similar_products;
   delete cartProduct.subcategory_products;
@@ -45,9 +50,12 @@ document.addEventListener('DOMContentLoaded', () => {
     addButton.classList.toggle('added', isAdded);
     addButton.setAttribute('aria-pressed', String(isAdded));
   };
+  const recommendationButtons = document.querySelectorAll('[data-recommendation-add]');
   const renderRecommendationButtons = cart => {
-    document.querySelectorAll('[data-recommendation-add]').forEach(button => {
-      const isAdded = cart.some(item => item.id === Number(button.dataset.recommendationAdd));
+    if (!recommendationButtons.length) return;
+    const ids = new Set(cart.map(item => item.id));
+    recommendationButtons.forEach(button => {
+      const isAdded = ids.has(Number(button.dataset.recommendationAdd));
       const label = isAdded ? button.dataset.addedLabel : button.dataset.defaultLabel;
       button.setAttribute('aria-label', label);
       button.title = label;
@@ -73,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.ncCartModal.open();
   });
 
-  document.querySelectorAll('[data-recommendation-add]').forEach(button => button.addEventListener('click', () => {
+  recommendationButtons.forEach(button => button.addEventListener('click', () => {
     const recommendation = recommendationProducts.find(item => item.id === Number(button.dataset.recommendationAdd));
     if (recommendation && hasPrice(recommendation) && !cart.some(item => item.id === recommendation.id)) {
       cart.push({ ...recommendation, available: recommendation.quantity, quantity: 1 });
@@ -111,6 +119,45 @@ document.addEventListener('DOMContentLoaded', () => {
   let previousFocus = null;
   let pointerStartX = null;
 
+  // A missing derivative must not break the gallery or change the zoom URL.
+  const restoreOriginal = () => {
+    const original = galleryImages[currentImageIndex];
+    if (!original || (!mainImage.srcset && mainImage.getAttribute('src') === original)) return;
+    mainImage.removeAttribute('srcset');
+    mainImage.removeAttribute('sizes');
+    mainImage.src = original;
+  };
+  if (mainImage) {
+    mainImage.addEventListener('error', restoreOriginal);
+    if (mainImage.complete && !mainImage.naturalWidth) restoreOriginal();
+  }
+  const thumbnails = document.querySelectorAll('[data-product-image]');
+  const loadOriginalThumbnail = button => {
+    const placeholder = button.querySelector('[data-gallery-placeholder]');
+    if (!placeholder) return;
+    const image = new Image(78, 65);
+    image.alt = '';
+    image.decoding = 'async';
+    image.fetchPriority = 'low';
+    image.loading = 'lazy';
+    const reuseMain = Number(button.dataset.productImageIndex) === currentImageIndex && mainImage?.naturalWidth;
+    image.src = reuseMain ? mainImage.currentSrc : button.dataset.productImage;
+    placeholder.replaceWith(image);
+  };
+  thumbnails.forEach(button => {
+    const thumb = button.querySelector('img');
+    if (!thumb || thumb.getAttribute('src') === button.dataset.productImage) return;
+    const fallback = () => { thumb.src = button.dataset.productImage; };
+    if (thumb.complete && !thumb.naturalWidth) fallback();
+    else thumb.addEventListener('error', fallback, { once: true });
+  });
+  // Legacy items have no thumbnail. Wait for the main photo before requesting them.
+  const loadMissing = () => thumbnails.forEach(loadOriginalThumbnail);
+  if (mainImage && !mainImage.complete) {
+    mainImage.addEventListener('load', loadMissing, { once: true });
+    mainImage.addEventListener('error', loadMissing, { once: true });
+  } else loadMissing();
+
   const selectGalleryImage = index => {
     if (!galleryImages.length) return;
     currentImageIndex = (index + galleryImages.length) % galleryImages.length;
@@ -118,21 +165,26 @@ document.addEventListener('DOMContentLoaded', () => {
       const item = galleryItems[currentImageIndex];
       const variants = item.variants || [];
       const displayVariant = variants.reduce((largest, variant) => Number(variant.width) > Number(largest?.width || 0) ? variant : largest, null);
-      mainImage.src = displayVariant?.url || item.url;
       if (variants.length) {
         mainImage.srcset = variants.map(variant => `${variant.url} ${variant.width}w`).join(', ');
-        mainImage.sizes = '(max-width: 800px) calc(100vw - 32px), 660px';
+        mainImage.sizes = mainImage.dataset.gallerySizes || '(max-width: 800px) calc(100vw - 32px), 660px';
       } else {
         mainImage.removeAttribute('srcset');
         mainImage.removeAttribute('sizes');
       }
+      mainImage.src = displayVariant?.url || item.url;
       if (displayVariant?.width && displayVariant?.height) {
         mainImage.width = Number(displayVariant.width);
         mainImage.height = Number(displayVariant.height);
+      } else {
+        mainImage.removeAttribute('width');
+        mainImage.removeAttribute('height');
       }
     }
-    document.querySelectorAll('[data-product-image]').forEach(button => {
-      button.classList.toggle('active', Number(button.dataset.productImageIndex) === currentImageIndex);
+    thumbnails.forEach(button => {
+      const active = Number(button.dataset.productImageIndex) === currentImageIndex;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
     });
   };
   const renderLightboxImage = () => {
@@ -161,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderLightboxImage();
   };
 
-  document.querySelectorAll('[data-product-image]').forEach(button => button.addEventListener('click', () => {
+  thumbnails.forEach(button => button.addEventListener('click', () => {
     selectGalleryImage(Number(button.dataset.productImageIndex));
   }));
   galleryOpen?.addEventListener('click', openLightbox);

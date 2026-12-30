@@ -1,6 +1,8 @@
 @extends('layouts.parts')
 
+@section('partsStyles', 'assets/css/parts-catalog.css')
 @section('content')
+@include('parts._cart_icon')
 @php
   $isRu = $locale === 'ru';
   $apiPrefix = $isRu ? '/ru/parts/api' : '/parts/api';
@@ -73,12 +75,12 @@
       </div>
       <form class="parts-toolbar parts-title-search" id="partsFilterForm" data-filter-form role="search">
         <div class="parts-search-field">
-          <input type="search" name="q" value="{{ request('q') }}" autocomplete="off"
+          <input type="search" role="combobox" name="q" value="{{ request('q') }}" autocomplete="off"
                  placeholder="{{ $isRu ? 'Название, Артикул' : 'Назва, Артикул' }}"
                  aria-label="{{ $isRu ? 'Поиск запчастей' : 'Пошук запчастин' }}"
                  aria-autocomplete="list" aria-controls="partsSearchSuggestions" aria-expanded="false"
                  data-search-input>
-          <div class="parts-search-suggestions" id="partsSearchSuggestions" data-search-suggestions role="listbox" hidden></div>
+          <div class="parts-search-suggestions" id="partsSearchSuggestions" aria-label="{{ $isRu ? 'Подсказки поиска' : 'Підказки пошуку' }}" data-search-suggestions role="listbox" hidden></div>
         </div>
         <button type="submit" class="parts-search-submit" aria-label="{{ $isRu ? 'Найти' : 'Знайти' }}" title="{{ $isRu ? 'Найти' : 'Знайти' }}">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -105,7 +107,7 @@
 
     <div class="parts-layout">
       <aside class="parts-sidebar">
-        <div class="parts-sidebar-title" data-sidebar-title>{{ $selectedModel ?: ($isRu ? 'Все запчасти' : 'Усі запчастини') }}</div>
+        <div class="parts-sidebar-title" data-sidebar-title>{{ $selectedModel ?: 'Каталог' }}</div>
         <a href="{{ $sectionUrl($selectedModelSlug) }}" class="parts-category {{ $selectedCategory === '' ? 'active' : '' }}" data-all-parts @if($selectedCategory === '') aria-current="page" @endif><span>{{ $selectedModelSlug !== '' ? ($isRu ? 'Все запчасти модели' : 'Усі запчастини моделі') : ($isRu ? 'Все запчасти' : 'Усі запчастини') }}</span><b data-model-total>{{ collect($categories)->sum('count') }}</b></a>
         @include('parts._catalog_navigation')
       </aside>
@@ -123,9 +125,13 @@
           </div>
         </div>
         <div class="parts-products" data-products>
+          @php $hasPhoto = false; @endphp
           @foreach($products as $product)
             @php
               $cardImage = ($product['thumbnail_url'] ?? '') ?: ($product['image_url'] ?? null);
+              $firstPhoto = !$hasPhoto && !empty($cardImage);
+              $hasPhoto = $hasPhoto || $firstPhoto;
+              $hasPreview = !empty($product['thumbnail_url']) && $cardImage !== ($product['image_url'] ?? null);
               $hasPrice = (float) ($product['price_uah'] ?? 0) > 0;
               $isSold = ($product['availability_status'] ?? '') === 'sold';
               $productSegment = trim((string) ($product['url_slug'] ?? ''));
@@ -136,11 +142,11 @@
               }
               $productUrl = $catalogBase.'/'.$productSegment.'/';
             @endphp
-            @if($loop->first && !empty($cardImage))
+            @if($firstPhoto)
               @push('catalog-image')
                 <link rel="preload" as="image" href="{{ $cardImage }}" fetchpriority="high">
               @endpush
-            @elseif($loop->iteration <= 3 && !empty($product['thumbnail_url']))
+            @elseif($loop->iteration <= 3 && $hasPreview)
               {{-- Match the first row of .parts-products without preloading extra originals. --}}
               @push('catalog-image')
                 <link rel="preload" as="image" href="{{ $cardImage }}" media="(min-width: {{ $loop->iteration === 2 ? 621 : 901 }}px)">
@@ -148,7 +154,7 @@
             @endif
             <article class="part-card{{ $isSold ? ' is-sold' : '' }}">
               <a href="{{ $productUrl }}" class="part-image {{ empty($cardImage) ? 'no-image' : '' }}">
-                @if(!empty($cardImage))<img src="{{ $cardImage }}" alt="{{ \App\Services\PublicCatalogProducts::imageAlt($product) }}" width="{{ $product['thumbnail_width'] ?? 360 }}" height="{{ $product['thumbnail_height'] ?? 300 }}" loading="{{ $loop->first ? 'eager' : 'lazy' }}" decoding="async" @if($loop->first) fetchpriority="high" @endif>@endif
+                @if(!empty($cardImage))<img src="{{ $cardImage }}" alt="{{ \App\Services\PublicCatalogProducts::imageAlt($product) }}" width="{{ $product['thumbnail_width'] ?? 360 }}" height="{{ $product['thumbnail_height'] ?? 300 }}" loading="{{ $firstPhoto ? 'eager' : 'lazy' }}" decoding="async" @if($firstPhoto) fetchpriority="high" @elseif($loop->iteration > 3 || !$hasPreview) fetchpriority="low" @endif>@endif
                 <span>NIKOLACARS</span>
                 @if($isSold)<b class="part-sold-badge">{{ $isRu ? 'Продано' : 'Продано' }}</b>@endif
               </a>
@@ -171,10 +177,7 @@
                   </div>
                   @if($hasPrice && !$isSold)<button type="button" class="add-cart" data-add-cart="{{ $product['id'] }}"
                           aria-label="{{ $isRu ? 'В корзину' : 'У кошик' }}" title="{{ $isRu ? 'В корзину' : 'У кошик' }}">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                      <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"></path>
-                      <circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle>
-                    </svg>
+                    <svg width="25" height="25" aria-hidden="true" focusable="false"><use href="#nc-parts-cart"/></svg>
                   </button>@endif
                 </div>
               </div>
@@ -210,7 +213,7 @@
 </main>
 
 <div class="parts-overlay" data-overlay hidden></div>
-<aside class="cart-drawer" data-cart-drawer aria-hidden="true">
+<aside class="cart-drawer" data-cart-drawer inert aria-hidden="true">
   <div class="cart-head">
     <h2>{{ $isRu ? 'Корзина' : 'Кошик' }}</h2>
     <button type="button" data-close-cart aria-label="{{ $isRu ? 'Закрыть' : 'Закрити' }}">×</button>
@@ -287,6 +290,6 @@ window.partsModelLanding = @json($catalogLanding ?? $modelLanding ?? null);
 </script>
 @endpush
 @push('catalog-scripts')
-<script src="{{ asset('assets/js/parts-order.js') }}?v=2" defer></script>
-<script src="{{ asset('assets/js/parts.js') }}?v=catalog-alt-20261230" defer></script>
+<script src="{{ \App\Services\VersionedAsset::url('assets/js/parts-order.min.js') }}" defer></script>
+<script src="{{ \App\Services\VersionedAsset::url('assets/js/parts.min.js') }}" defer></script>
 @endpush

@@ -1,7 +1,16 @@
+@once
+  @include('parts._cart_icon')
+  @push('catalog-image')
+    <noscript><style>.product-recommendations .part-image[data-photo]{background-image:var(--part-photo)}</style></noscript>
+  @endpush
+@endonce
 <div class="{{ !empty($carousel) ? 'product-recommendations-track' : 'product-recommendations-grid' }}" @if(!empty($carousel)) data-recommendations-track @endif>
   @foreach($products as $item)
     @php
-      $cardImage = $item['thumbnail_url'] ?? $item['image_url'] ?? null;
+      $cardImage = ($item['thumbnail_url'] ?? '') ?: ($item['image_url'] ?? null);
+      // A sold item has a compact gallery, so the first recommendation can be visible at paint.
+      $earlyPreview = $isSold && empty($carousel) && $loop->first && !empty($item['thumbnail_url'])
+          && $cardImage !== ($item['image_url'] ?? null);
       // CSS string escaping happens before Blade's HTML attribute escaping.
       $cssImageUrl = strtr((string) $cardImage, [
           "\\" => "\\\\", '"' => '\\"', "\n" => '\\a ', "\r" => '\\d ', "\f" => '\\c ',
@@ -16,7 +25,7 @@
       $hasPrice = (float) ($item['price_uah'] ?? 0) > 0;
     @endphp
     <article class="part-card">
-      <a href="{{ $productUrl }}" class="part-image {{ empty($cardImage) ? 'no-image' : '' }}" aria-label="{{ $item['name'] }}" @if(!empty($cardImage)) style='background-image:url("{{ $cssImageUrl }}")' @endif>
+      <a href="{{ $productUrl }}" class="part-image {{ empty($cardImage) ? 'no-image' : '' }}" aria-label="{{ empty($cardImage) ? 'NIKOLACARS — ' : '' }}{{ $item['name'] }}" @if($earlyPreview) style='background-image:url("{{ $cssImageUrl }}")' @elseif(!empty($cardImage)) data-photo style='--part-photo:url("{{ $cssImageUrl }}")' @endif>
         <span aria-hidden="true">NIKOLACARS</span>
       </a>
       <div class="part-card-body">
@@ -47,10 +56,7 @@
             aria-label="{{ $isRu ? 'В корзину' : 'У кошик' }}"
             title="{{ $isRu ? 'В корзину' : 'У кошик' }}"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 7H6"></path>
-              <circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle>
-            </svg>
+            <svg width="25" height="25" aria-hidden="true" focusable="false"><use href="#nc-parts-cart"/></svg>
           </button>@endif
         </div>
       </div>

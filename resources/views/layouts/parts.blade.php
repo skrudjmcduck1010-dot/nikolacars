@@ -6,12 +6,16 @@
   <link rel="preconnect" href="https://sklad.nikolacars.kiev.ua">
   <link rel="dns-prefetch" href="//sklad.nikolacars.kiev.ua">
   @stack('catalog-image')
-  @include('partials.analytics')
+  @hasSection('partsStyles')
+    <link rel="stylesheet" href="{{ \App\Services\VersionedAsset::url($__env->yieldContent('partsStyles')) }}">
+  @else
   <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
   <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
   <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261222-check-part">
   <link rel="stylesheet" href="{{ asset('assets/css/parts-contact.css') }}?v=20261031-online-hours-1">
   <link rel="stylesheet" href="{{ asset('assets/css/cart-modal.css') }}?v=2">
+  @endif
+  @include('partials.analytics')
   <script src="{{ \App\Services\VersionedAsset::url('assets/js/parts-attribution.js') }}" defer></script>
   <script src="{{ asset('assets/js/cart-modal.js') }}?v=cart-storage-v1" defer></script>
   @stack('catalog-scripts')
@@ -49,7 +53,7 @@
   $ruUrl = $localeUrls['ru'] ?? ($isRu ? $currentPath : '/ru'.$currentPath);
 @endphp
 
-<div class="topbar">
+<div class="topbar" role="region" aria-label="{{ $isRu ? 'Контакты' : 'Контакти' }}">
   <div class="container topbar-inner">
     <div class="topbar-left">
       <span class="topbar-item"><span class="emoji">🕒</span>{{ $isRu ? 'с 10:00 до 18:00' : 'з 10:00 до 18:00' }}</span>
@@ -73,7 +77,7 @@
   <div class="container nav-inner">
     <a class="logo" href="{{ $home }}"><img src="{{ asset('images/logo.webp') }}" srcset="{{ asset('images/logo.webp') }} 1x, {{ asset('images/logo@2x.webp') }} 2x" alt="NikolaCars" width="163" height="26" decoding="async"></a>
     <button class="burger-btn" type="button" aria-label="{{ $isRu ? 'Открыть меню' : 'Відкрити меню' }}" aria-controls="mobileMenu" aria-expanded="false"><span></span><span></span><span></span></button>
-    <nav class="menu" id="mobileMenu">
+    <nav class="menu" id="mobileMenu" aria-label="{{ $isRu ? 'Главное меню' : 'Головне меню' }}">
       <div class="mobile-menu-top"><div class="mobile-menu-title">NikolaCars</div><button class="mobile-menu-close" type="button" aria-label="{{ $isRu ? 'Закрыть меню' : 'Закрити меню' }}">×</button></div>
       <a href="{{ $home }}">{{ $isRu ? 'Главная' : 'Головна' }}</a>
       <div class="dropdown">
@@ -92,6 +96,7 @@
 </header>
 
   @include('partials.cart-modal', ['cartAssetsInHead' => true])
+  @stack('parts-icons')
   @yield('content')
   @include('partials.footer')
   @stack('scripts')

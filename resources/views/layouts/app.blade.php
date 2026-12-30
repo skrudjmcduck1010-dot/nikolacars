@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   @stack('heroPreload')
+  @hasSection('serviceHero')
+    <link rel="preload" as="image" type="image/webp" href="@yield('serviceHero')" fetchpriority="high">
+  @endif
   @include('partials.analytics')
   <meta name="csrf-token" content="{{ csrf_token() }}">
 
@@ -58,6 +61,13 @@
     <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
   @endif
   <script src="{{ \App\Services\VersionedAsset::url('assets/js/parts-attribution.js') }}" defer></script>
+  @hasSection('serviceHero')
+    <style>
+      .service-article-kicker{color:#696969}
+      .service-related-link{display:inline-flex;align-items:center;gap:4px;min-height:28px;max-width:100%;vertical-align:middle;overflow-wrap:anywhere}
+      .review-avatar picture{display:block;height:100%}
+    </style>
+  @endif
   @include('partials.footer-styles')
 </head>
 
@@ -106,7 +116,7 @@
   }
 @endphp
 
-<div class="topbar">
+<div class="topbar" @if(request()->is('services', 'services/*', 'ru/services', 'ru/services/*')) role="region" aria-label="{{ $isRu ? 'Контакты' : 'Контакти' }}" @endif>
   <div class="container topbar-inner">
 
     <div class="topbar-left">

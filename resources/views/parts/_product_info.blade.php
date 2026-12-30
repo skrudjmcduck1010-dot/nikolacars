@@ -1,5 +1,6 @@
 <section class="product-info">
   <h1 class="product-heading">{{ $productHeading }}</h1>
+  <div class="product-info-content">
   <div class="product-code-line">{{ collect([$product['display_part_number'] ?? $product['part_number'] ?? null, !empty($product['sku']) ? ($isRu ? 'Код склада: ' : 'Код складу: ').$product['sku'] : null, $product['vin'] ?? null])->filter()->implode(' · ') }}</div>
   <div class="product-category-label">{{ $product['category_path'] ?? '' }}</div>
 
@@ -50,6 +51,7 @@
 
   @if($isSold)
     <details class="product-sold-specifications" data-sold-specifications open>
+      <script>if (matchMedia('(max-width: 800px)').matches) document.currentScript.parentElement.open = false;</script>
       <summary>{{ $isRu ? 'Характеристики запчасти' : 'Характеристики запчастини' }}</summary>
       <div>
   @endif
@@ -88,4 +90,5 @@
       <div class="product-detail-stock is-sold">Продано</div>
     </div>
   @endif
+  </div>
 </section>

@@ -12,6 +12,13 @@
   : 'Пригін Tesla із США, сервіс Tesla, прошивка авто та відновлення сертифікатів. Професійне СТО Tesla в Києві.'
 )
 
+@push('head')
+<style>
+  .page-simple.page-services .services-subtitle,.page-simple.page-services .service-link{color:#666}
+  .page-simple.page-services .service-box h2{font-size:20px;font-weight:800;margin:0 0 15px}
+</style>
+@endpush
+
 @section('content')
 <section class="page-simple page-services">
   <div class="container">
@@ -32,7 +39,7 @@
         <!-- Пригон -->
         <a href="{{ $isRu ? '/ru/services/prigon-tesla-usa/' : '/services/prigon-tesla-usa/' }}" class="service-box">
           <div class="service-icon">🚗</div>
-          <h3>{{ $isRu ? 'ПРИГОН ИЗ США' : 'ПРИГІН З США' }}</h3>
+          <h2>{{ $isRu ? 'ПРИГОН ИЗ США' : 'ПРИГІН З США' }}</h2>
           <p>
             {{ $isRu
               ? 'Компания NikolaCars поможет выбрать и привезти автомобиль Tesla из США под ключ.'
@@ -47,7 +54,7 @@
         <!-- Обслуживание -->
         <a href="{{ $isRu ? '/ru/services/tesla-service/' : '/services/tesla-service/' }}" class="service-box">
           <div class="service-icon">🛠️</div>
-          <h3>{{ $isRu ? 'ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ TESLA' : 'ТЕХНІЧНЕ ОБСЛУГОВУВАННЯ TESLA' }}</h3>
+          <h2>{{ $isRu ? 'ТЕХНИЧЕСКОЕ ОБСЛУЖИВАНИЕ TESLA' : 'ТЕХНІЧНЕ ОБСЛУГОВУВАННЯ TESLA' }}</h2>
           <p>
             {{ $isRu
               ? 'Проверка тормозов, шин и подвески, замена фильтров.'
@@ -62,7 +69,7 @@
         <!-- Ремонт электромотора -->
         <a href="{{ $isRu ? '/ru/services/tesla-electricmotor-repair/' : '/services/tesla-electricmotor-repair/' }}" class="service-box">
           <div class="service-icon">⚙️</div>
-          <h3>{{ $isRu ? 'РЕМОНТ ЭЛЕКТРОМОТОРА TESLA' : 'РЕМОНТ ЕЛЕКТРОМОТОРА TESLA' }}</h3>
+          <h2>{{ $isRu ? 'РЕМОНТ ЭЛЕКТРОМОТОРА TESLA' : 'РЕМОНТ ЕЛЕКТРОМОТОРА TESLA' }}</h2>
           <p>
             {{ $isRu
               ? 'Диагностика, ремонт и восстановление электромотора Tesla Model S.'
@@ -77,7 +84,7 @@
         <!-- Прошивка -->
         <a href="{{ $isRu ? '/ru/services/firmware-auto/' : '/services/firmware-auto/' }}" class="service-box">
           <div class="service-icon">💻</div>
-          <h3>{{ $isRu ? 'ПРОШИВКА TESLA' : 'ПРОШИВКА АВТО' }}</h3>
+          <h2>{{ $isRu ? 'ПРОШИВКА TESLA' : 'ПРОШИВКА АВТО' }}</h2>
           <p>
             {{ $isRu
               ? 'Обновление прошивки электрокара Tesla до актуальной версии — услуги в Киеве от наших специалистов.'
@@ -92,7 +99,7 @@
         <!-- Сертификаты -->
         <a href="{{ $isRu ? '/ru/services/vidnovlennya-sertyfikativ-tesla/' : '/services/vidnovlennya-sertyfikativ-tesla/' }}" class="service-box">
           <div class="service-icon">🔐</div>
-          <h3>{{ $isRu ? 'ВОССТАНОВЛЕНИЕ СЕРТИФИКАТОВ' : 'ВІДНОВЛЕННЯ СЕРТИФІКАТІВ' }}</h3>
+          <h2>{{ $isRu ? 'ВОССТАНОВЛЕНИЕ СЕРТИФИКАТОВ' : 'ВІДНОВЛЕННЯ СЕРТИФІКАТІВ' }}</h2>
           <p>
             {{ $isRu
               ? 'Восстановление сертификатов Tesla: проверка статуса и доступных вариантов восстановления.'
@@ -107,7 +114,7 @@
         <!-- Ремонт батарей -->
         <a href="{{ $isRu ? '/ru/services/tesla-battery-repair/' : '/services/tesla-battery-repair/' }}" class="service-box">
           <div class="service-icon">🔋</div>
-          <h3>{{ $isRu ? 'РЕМОНТ БАТАРЕЙ TESLA' : 'РЕМОНТ БАТАРЕЙ TESLA' }}</h3>
+          <h2>{{ $isRu ? 'РЕМОНТ БАТАРЕЙ TESLA' : 'РЕМОНТ БАТАРЕЙ TESLA' }}</h2>
           <p>
             {{ $isRu
               ? 'Диагностика и ремонт высоковольтной батареи Tesla: проверка модулей, балансировка и восстановление ресурса.'
@@ -122,7 +129,7 @@
         <!-- Ремонт ручки -->
         <a href="{{ $isRu ? '/ru/services/repair-tesla-door-handle/' : '/services/repair-tesla-door-handle/' }}" class="service-box">
           <div class="service-icon">🚪</div>
-          <h3>{{ $isRu ? 'РЕМОНТ РУЧКИ TESLA' : 'РЕМОНТ РУЧКИ TESLA' }}</h3>
+          <h2>{{ $isRu ? 'РЕМОНТ РУЧКИ TESLA' : 'РЕМОНТ РУЧКИ TESLA' }}</h2>
           <p>
             {{ $isRu
               ? 'Замена и ремонт ручки двери Tesla: устранение заеданий, восстановление привода и калибровка механизма.'
@@ -137,7 +144,7 @@
         <!-- Ремонт подрамника -->
         <a href="{{ $isRu ? '/ru/services/tesla-subframe-repair/' : '/services/tesla-subframe-repair/' }}" class="service-box">
           <div class="service-icon">🧰</div>
-          <h3>{{ $isRu ? 'РЕМОНТ ПОДРАМНИКА TESLA' : 'РЕМОНТ ПІДРАМНИКА TESLA' }}</h3>
+          <h2>{{ $isRu ? 'РЕМОНТ ПОДРАМНИКА TESLA' : 'РЕМОНТ ПІДРАМНИКА TESLA' }}</h2>
           <p>
             {{ $isRu
               ? 'Диагностика и ремонт подрамника Tesla после ударов и износа: проверка геометрии и восстановление ходовой.'
@@ -152,7 +159,7 @@
         <!-- Запчасти -->
         <a href="{{ $isRu ? '/ru/parts/' : '/parts/' }}" class="service-box">
           <div class="service-icon">🧩</div>
-          <h3>{{ $isRu ? 'ЗАПЧАСТИ TESLA' : 'ЗАПЧАСТИНИ TESLA' }}</h3>
+          <h2>{{ $isRu ? 'ЗАПЧАСТИ TESLA' : 'ЗАПЧАСТИНИ TESLA' }}</h2>
           <p>
             {{ $isRu
               ? 'Оригинальные и проверенные запчасти Tesla: быстрый подбор, консультация и доставка по Украине.'
@@ -167,7 +174,7 @@
         @foreach($targetedServices as $service)
           <a href="{{ $isRu ? '/ru/services/' . $service['slug'] . '/' : '/services/' . $service['slug'] . '/' }}" class="service-box">
             <div class="service-icon">{{ $service['icon'] }}</div>
-            <h3>{{ mb_strtoupper($isRu ? $service['name_ru'] : $service['name_uk']) }}</h3>
+            <h2>{{ mb_strtoupper($isRu ? $service['name_ru'] : $service['name_uk']) }}</h2>
             <p>
               {{ $isRu
                 ? $service['summary_ru']
