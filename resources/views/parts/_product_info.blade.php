@@ -3,7 +3,13 @@
   <div class="product-code-line">{{ collect([$product['display_part_number'] ?? $product['part_number'] ?? null, !empty($product['sku']) ? ($isRu ? 'Код склада: ' : 'Код складу: ').$product['sku'] : null, $product['vin'] ?? null])->filter()->implode(' · ') }}</div>
   <div class="product-category-label">{{ $product['category_path'] ?? '' }}</div>
 
-  @if(($product['availability_status'] ?? '') === 'needs_check')
+  @if(($product['availability_status'] ?? '') === 'price_on_request')
+    <div class="product-check-panel">
+      <strong>{{ $isRu ? 'Уточнить цену' : 'Уточнити ціну' }}</strong>
+      <p>{{ $isRu ? 'Позвоните менеджеру и назовите артикул детали.' : 'Зателефонуйте менеджеру й назвіть артикул деталі.' }}</p>
+      <a href="tel:+380501753084">+38 (050) 175 30 84</a>
+    </div>
+  @elseif(($product['availability_status'] ?? '') === 'needs_check')
     <div class="product-check-panel">
       <strong>{{ $isRu ? 'Требуется проверка наличия и состояния' : 'Потрібна перевірка наявності та стану' }}</strong>
       <p>{{ $isRu ? 'Оставьте номер телефона. Менеджер проверит деталь и перезвонит в рабочее время.' : 'Залиште номер телефону. Менеджер перевірить деталь і передзвонить у робочий час.' }}</p>

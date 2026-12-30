@@ -22,6 +22,9 @@ final class ProductPayloadCache
      */
     public static function read(string $cacheKey, callable $fetch, array $notFoundStatuses = [404], bool $prepare = false): array
     {
+        if (preg_match('/^storefront:product:v8:(?:uk|ru):([0-9]+)$/D', $cacheKey, $match)) {
+            $cacheKey .= Cache::get('storefront:publication:'.$match[1], '');
+        }
         // Legacy entries have a separate creation timestamp. New entries carry
         // it alongside the payload, so one read/write suffices for fresh cards.
         $createdKey = 'illuminate:cache:flexible:created:'.$cacheKey;

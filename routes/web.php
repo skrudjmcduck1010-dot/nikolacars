@@ -7,6 +7,10 @@ use App\Http\Controllers\PartsController;
 use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/internal/storefront/publication/{id}', [SiteController::class, 'publication'])
+    ->where('id', '[1-9][0-9]{0,9}')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
 Route::get('/', HomeController::class);
 Route::get('/ru/', HomeController::class);
 

@@ -18,6 +18,24 @@ class SiteController extends Controller
         'ne-opredeleno',
     ];
 
+    public function publication(Request $request, string $id)
+    {
+        $secret = trim((string) config('services.sklad_storefront.token'));
+        $time = (string) $request->header('X-Publication-Time');
+        $signature = (string) $request->header('X-Publication-Signature');
+        abort_unless($secret !== '' && preg_match('/^[0-9]{10}$/D', $time)
+            && abs(time() - (int) $time) <= 90
+            && hash_equals(hash_hmac('sha256', 'publication:'.$id.':'.$time, $secret), $signature), 403);
+
+        // Changing generations also isolates fills already running before the switch.
+        // No callback into the warehouse while its worker is waiting for this response.
+        $generation = ':'.bin2hex(random_bytes(12));
+        abort_unless(Cache::put('storefront:publication:'.$id, $generation, now()->addDays(2))
+            && Cache::put('storefront:publication:index', $generation, now()->addDays(9)), 503);
+
+        return response()->noContent();
+    }
+
     public function show(Request $request, ?string $path = null)
     {
         $locale = $request->route('locale') ?? 'uk';
@@ -113,7 +131,7 @@ class SiteController extends Controller
         abort_unless(in_array($locale, ['uk', 'ru'], true), 404);
 
         $xml = Cache::flexible(
-            'sitemap:parts:'.$locale.':xml:v12',
+            'sitemap:parts:'.$locale.':xml:v12'.Cache::get('storefront:publication:index', ''),
             [3600, 604800],
             function () use ($locale, $storefront): string {
                 $partsIndex = SitemapPartsIndex::read($storefront);
@@ -162,7 +180,10 @@ class SiteController extends Controller
             },
         );
 
-        return $this->xmlResponse($request, $xml, 3600);
+        $response = $this->xmlResponse($request, $xml, 3600);
+        $response->headers->set('Cache-Control', 'public, no-cache, must-revalidate');
+
+        return $response;
     }
 
     protected function sitemapItems(array $paths): array

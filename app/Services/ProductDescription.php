@@ -55,6 +55,10 @@ final class ProductDescription
             $details[] = $text['color'].$color.'.';
         }
 
+        if (($product['availability_status'] ?? '') === 'price_on_request') {
+            return implode(' ', $details)."\n\n".($locale === 'ru'
+                ? 'Уточните цену у менеджера NikolaCars.' : 'Уточніть ціну в менеджера NikolaCars.');
+        }
         if (($product['availability_status'] ?? '') === 'needs_check') {
             return implode(' ', $details);
         }

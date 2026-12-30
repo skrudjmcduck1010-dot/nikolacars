@@ -7,7 +7,8 @@ final class ProductPageData
     public static function build(array $productData, int $product, string $locale, string $catalogPath): array
     {
         $canonicalSegment = $productData['url_slug'];
-        $needsCheck = ($productData['availability_status'] ?? '') === 'needs_check';
+        $priceRequest = ($productData['availability_status'] ?? '') === 'price_on_request';
+        $needsCheck = $priceRequest || ($productData['availability_status'] ?? '') === 'needs_check';
         $name = trim((string) ($productData['name'] ?? ''));
         $model = trim((string) ($productData['model'] ?? ''));
         $model = trim((string) preg_replace('/^tesla\s+/iu', '', $model));
@@ -36,6 +37,7 @@ final class ProductPageData
         $isSold = ($productData['availability_status'] ?? '') === 'sold';
         $status = match (true) {
             $isSold => 'Продано',
+            $priceRequest => $ru ? 'Уточнить цену' : 'Уточнити ціну',
             $needsCheck => $ru ? 'Уточнить наличие' : 'Уточнити наявність',
             ! $hasStock => $ru ? 'Нет в наличии' : 'Немає в наявності',
             default => $ru ? 'В наличии' : 'В наявності',
@@ -48,6 +50,7 @@ final class ProductPageData
         $original = in_array($origin, ['оригінал', 'оригинал'], true);
         $details = match (true) {
             $isSold => $ru ? 'Запчасть продана.' : 'Запчастину продано.',
+            $priceRequest => $ru ? 'Уточните цену у менеджера NikolaCars.' : 'Уточніть ціну в менеджера NikolaCars.',
             $needsCheck => $ru
                 ? 'Оставьте номер телефона. Менеджер NikolaCars уточнит наличие и состояние детали и перезвонит.'
                 : 'Залиште номер телефону. Менеджер NikolaCars уточнить наявність і стан деталі та передзвонить.',

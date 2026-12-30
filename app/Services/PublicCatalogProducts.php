@@ -21,7 +21,7 @@ final class PublicCatalogProducts
 
     public static function detail(array $productData, int $product, string $locale): array
     {
-        $needsCheck = ($productData['availability_status'] ?? '') === 'needs_check';
+        $needsCheck = in_array($productData['availability_status'] ?? '', ['needs_check', 'price_on_request'], true);
         if ($needsCheck) {
             $productData['price_uah'] = null;
             $productData['condition'] = null;
@@ -37,7 +37,7 @@ final class PublicCatalogProducts
             $productData[$key] = collect($productData[$key] ?? [])
                 ->filter(function ($item) use (&$recommendedIds): bool {
                     if (! is_array($item) || (int) ($item['quantity'] ?? 0) <= 0
-                        || in_array($item['availability_status'] ?? '', ['sold', 'out_of_stock', 'needs_check'], true)
+                        || in_array($item['availability_status'] ?? '', ['sold', 'out_of_stock', 'needs_check', 'price_on_request'], true)
                         || (int) ($item['id'] ?? 0) <= 0
                         || in_array((int) $item['id'], $recommendedIds, true)) {
                         return false;

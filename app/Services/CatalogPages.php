@@ -59,7 +59,7 @@ final class CatalogPages
                 $filters['q'] = $term;
             }
         }
-        $family = 'storefront:pages:v2:'.hash('sha256', serialize($filters));
+        $family = 'storefront:pages:v2:'.hash('sha256', serialize($filters).Cache::get('storefront:publication:index', ''));
         $key = $family.':'.hash('sha256', serialize($query['page']));
         $versionKey = $family.':order';
         $fetch = static function (?int &$status) use ($client, $query, $versionKey, $json): array {

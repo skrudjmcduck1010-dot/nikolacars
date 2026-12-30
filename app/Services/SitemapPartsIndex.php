@@ -21,9 +21,10 @@ final class SitemapPartsIndex
     {
         // The two projections share one fetch lock, but retain different freshness
         // windows. Never resolve a permanent redirect using the seven-day backup.
-        $key = $aliases ? self::CATEGORY_INDEX : self::INDEX;
-        return StorefrontFill::read(self::INDEX, 35, static fn () => Cache::get($key),
-            static function () use ($storefront, $aliases, $deadline): array {
+        $index = self::INDEX.Cache::get('storefront:publication:index', '');
+        $key = $aliases ? self::CATEGORY_INDEX : $index;
+        return StorefrontFill::read($index, 35, static fn () => Cache::get($key),
+            static function () use ($storefront, $aliases, $deadline, $index): array {
                 if (Cache::has(self::INDEX.':backoff')) {
                     throw new RuntimeException('SEO index temporarily unavailable.');
                 }
@@ -50,7 +51,7 @@ final class SitemapPartsIndex
                 $valid = self::valid($payload);
                 if ($valid) {
                     Cache::put('sitemap:parts-index:stale:v8', $payload, now()->addDays(7));
-                    Cache::put(self::INDEX, $payload, now()->addHour());
+                    Cache::put($index, $payload, now()->addHour());
                 } elseif (!$aliases) {
                     Cache::put(self::INDEX.':backoff', true, 15);
                     throw new RuntimeException('Incomplete warehouse SEO index.');
