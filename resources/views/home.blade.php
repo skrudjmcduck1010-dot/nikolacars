@@ -1,13 +1,15 @@
 @extends('layouts.app', ['inlineHomeStyles' => true])
 
 @php
+  $phoneHeroUrl = \App\Services\VersionedAsset::url('images/hero/service-phone.webp');
   $mobileHeroUrl = \App\Services\VersionedAsset::url('images/hero/service-mobile.webp');
   $desktopHeroUrl = \App\Services\VersionedAsset::url('images/hero/service.webp');
   $isRu = (($locale ?? 'uk') === 'ru');
 @endphp
 
 @push('heroPreload')
-  <link rel="preload" as="image" type="image/webp" media="(max-width: 767px)" href="{{ $mobileHeroUrl }}" fetchpriority="high">
+  <link rel="preload" as="image" type="image/webp" media="(max-width: 480px)" href="{{ $phoneHeroUrl }}" fetchpriority="high">
+  <link rel="preload" as="image" type="image/webp" media="(480px < width < 768px)" href="{{ $mobileHeroUrl }}" fetchpriority="high">
   <link rel="preload" as="image" type="image/webp" media="(min-width: 768px)" href="{{ $desktopHeroUrl }}" fetchpriority="high">
 @endpush
 
@@ -64,7 +66,8 @@
     <div class="hero-slider">
       <div class="hero-slide" data-service="service">
         <picture class="hero-picture">
-          <source media="(max-width: 767px)" srcset="{{ $mobileHeroUrl }}" type="image/webp">
+          <source media="(max-width: 480px)" srcset="{{ $phoneHeroUrl }}" type="image/webp">
+          <source media="(480px < width < 768px)" srcset="{{ $mobileHeroUrl }}" type="image/webp">
           <img class="hero-media"
                src="{{ $desktopHeroUrl }}"
                fetchpriority="high"
@@ -421,18 +424,20 @@
       </div>
 
       @php
+        $mapUrl = 'https://www.google.com/maps?q=Київ,+вулиця+Колекторна,+30&output=embed';
         $mapTitle = ($locale ?? 'uk') === 'ru'
           ? 'Карта расположения NikolaCars в Киеве, улица Коллекторная, 30'
           : 'Карта розташування NikolaCars у Києві, вулиця Колекторна, 30';
       @endphp
       <div class="contacts-map">
-        <iframe
-          src="https://www.google.com/maps?q=Київ,+вулиця+Колекторна,+30&amp;output=embed"
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
-          allowfullscreen
-          title="{{ $mapTitle }}">
-        </iframe>
+        <template id="contactMap">
+          <iframe src="{{ $mapUrl }}" referrerpolicy="no-referrer-when-downgrade"
+                  allowfullscreen title="{{ $mapTitle }}"></iframe>
+        </template>
+        <noscript>
+          <iframe src="{{ $mapUrl }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+                  allowfullscreen title="{{ $mapTitle }}"></iframe>
+        </noscript>
       </div>
     </div>
   </div>
@@ -486,6 +491,22 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+  // Keep Google Maps off the initial request path until the visitor nears contacts.
+  const map = document.getElementById('contactMap');
+  if (map) {
+    const mount = () => map.replaceWith(map.content);
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        mount();
+      }, { rootMargin: '400px 0px' });
+      observer.observe(map.parentElement);
+    } else {
+      mount();
+    }
+  }
+
   // ====== helper: utm ======
   function collectUtm() {
     const params = new URLSearchParams(window.location.search);
