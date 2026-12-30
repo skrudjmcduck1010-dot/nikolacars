@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="{{ asset('assets/css/parts.css') }}?v=20261222-check-part">
   <link rel="stylesheet" href="{{ asset('assets/css/parts-contact.css') }}?v=20261031-online-hours-1">
   <link rel="stylesheet" href="{{ asset('assets/css/cart-modal.css') }}?v=2">
-  <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
+  <script src="{{ \App\Services\VersionedAsset::url('assets/js/parts-attribution.js') }}" defer></script>
   <script src="{{ asset('assets/js/cart-modal.js') }}?v=cart-storage-v1" defer></script>
   @stack('catalog-scripts')
   <meta name="csrf-token" content="{{ csrf_token() }}">

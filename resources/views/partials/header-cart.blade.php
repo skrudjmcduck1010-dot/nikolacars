@@ -34,10 +34,18 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-menu-phone]').forEach(menuPhone => {
     const source = contactPhones[Number(menuPhone.dataset.menuPhone)];
     if (!source) return;
+    const icon = menuPhone.querySelector('svg');
     const updateMenuPhone = () => {
       menuPhone.setAttribute('href', source.getAttribute('href'));
       copyPhoneRole(menuPhone, source);
-      menuPhone.querySelector('[data-menu-phone-label]').textContent = source.textContent.replace(/[^\d+()\s-]/g, '').trim();
+      // A number replacement can overwrite the entire anchor, including its label.
+      let label = menuPhone.querySelector('[data-menu-phone-label]');
+      if (!label) {
+        label = document.createElement('span');
+        label.dataset.menuPhoneLabel = '';
+        menuPhone.replaceChildren(...(icon ? [icon, label] : [label]));
+      }
+      label.textContent = source.textContent.replace(/[^\d+()\s-]/g, '').trim();
     };
     updateMenuPhone();
     new MutationObserver(updateMenuPhone).observe(source, { attributes: true, attributeFilter: ['href'], childList: true, characterData: true, subtree: true });

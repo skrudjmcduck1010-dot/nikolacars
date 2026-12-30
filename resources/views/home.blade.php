@@ -1,11 +1,17 @@
-@extends('layouts.app')
+@extends('layouts.app', ['inlineHomeStyles' => true])
 
 @php
+  $mobileHeroUrl = \App\Services\VersionedAsset::url('images/hero/service-mobile.webp');
+  $desktopHeroUrl = \App\Services\VersionedAsset::url('images/hero/service.webp');
   $isRu = (($locale ?? 'uk') === 'ru');
 @endphp
 
+@push('heroPreload')
+  <link rel="preload" as="image" type="image/webp" media="(max-width: 767px)" href="{{ $mobileHeroUrl }}" fetchpriority="high">
+  <link rel="preload" as="image" type="image/webp" media="(min-width: 768px)" href="{{ $desktopHeroUrl }}" fetchpriority="high">
+@endpush
+
 @push('head')
-  <link rel="preload" as="image" type="image/webp" href="{{ asset('images/hero/service.webp') }}" fetchpriority="high">
   <style>
     @media (min-width: 981px) {
       .hero .hero-slider { height: auto; }
@@ -20,7 +26,7 @@
       .hero .hero-subtitle { margin-top: 32px; }
     }
     .home-hero-links{display:flex;flex-wrap:wrap;gap:12px 24px;margin-top:24px}.home-hero-links a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:4px}.home-hero-links a:focus-visible{outline:2px solid #fff;outline-offset:4px}
-    .featured-parts{padding:72px 0;background:#f3f3f3}.featured-parts-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:28px}.featured-parts-kicker{color:#999;font-size:16px;margin-bottom:8px}.featured-parts-title{margin:0;color:#111;font-size:42px;line-height:1.05;font-weight:900;text-transform:uppercase}.featured-parts-all{color:#d62828;font-weight:800;text-decoration:none}.featured-parts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.featured-part{display:flex;min-width:0;flex-direction:column;overflow:hidden;border-radius:14px;background:#fff;color:#111;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.07);transition:transform .2s ease,box-shadow .2s ease}.featured-part:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.12)}.featured-part-image{aspect-ratio:1.35;background:#e7e7e7;overflow:hidden}.featured-part-image img{display:block;width:100%;height:100%;object-fit:cover}.featured-part-body{display:flex;flex:1;flex-direction:column;padding:16px}.featured-part-model{color:#999;font-size:12px}.featured-part-name{margin:7px 0 14px;font-size:16px;line-height:1.3;font-weight:800}.featured-part-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto}.featured-part-code{color:#777;font-size:12px}.featured-part-price{white-space:nowrap;color:#d62828;font-size:18px;font-weight:900}@media(max-width:1000px){.featured-parts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.featured-parts{padding:50px 0}.featured-parts-head{align-items:flex-start;flex-direction:column}.featured-parts-title{font-size:30px}.featured-parts-grid{grid-template-columns:1fr 1fr;gap:10px}.featured-part-body{padding:12px}.featured-part-name{font-size:14px}.featured-part-meta{align-items:flex-start;flex-direction:column;gap:5px}.featured-part-price{font-size:16px}}
+    .featured-parts{padding:72px 0;background:#f3f3f3}.featured-parts-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:28px}.featured-parts-kicker{color:#6e6e6e;font-size:16px;margin-bottom:8px}.featured-parts-title{margin:0;color:#111;font-size:42px;line-height:1.05;font-weight:900;text-transform:uppercase}.featured-parts-all{color:#d62828;font-weight:800;text-decoration:none}.featured-parts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.featured-part{display:flex;min-width:0;flex-direction:column;overflow:hidden;border-radius:14px;background:#fff;color:#111;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.07);transition:transform .2s ease,box-shadow .2s ease}.featured-part:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.12)}.featured-part-image{aspect-ratio:1.35;background:#e7e7e7;overflow:hidden}.featured-part-image img{display:block;width:100%;height:100%;object-fit:cover}.featured-part-body{display:flex;flex:1;flex-direction:column;padding:16px}.featured-part-model{color:#757575;font-size:12px}.featured-part-name{margin:7px 0 14px;font-size:16px;line-height:1.3;font-weight:800}.featured-part-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto}.featured-part-code{color:#757575;font-size:12px}.featured-part-price{white-space:nowrap;color:#d62828;font-size:18px;font-weight:900}@media(max-width:1000px){.featured-parts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.featured-parts{padding:50px 0}.featured-parts-head{align-items:flex-start;flex-direction:column}.featured-parts-title{font-size:30px}.featured-parts-grid{grid-template-columns:1fr 1fr;gap:10px}.featured-part-body{padding:12px}.featured-part-name{font-size:14px}.featured-part-meta{align-items:flex-start;flex-direction:column;gap:5px}.featured-part-price{font-size:16px}}
     section.services { padding-top: 32px; }
     .services .services-head { margin-bottom: 14px; }
     .services .services-kicker { margin-bottom: 4px; }
@@ -58,8 +64,9 @@
     <div class="hero-slider">
       <div class="hero-slide" data-service="service">
         <picture class="hero-picture">
+          <source media="(max-width: 767px)" srcset="{{ $mobileHeroUrl }}" type="image/webp">
           <img class="hero-media"
-               src="{{ asset('images/hero/service.webp') }}"
+               src="{{ $desktopHeroUrl }}"
                fetchpriority="high"
                loading="eager"
                width="1536"

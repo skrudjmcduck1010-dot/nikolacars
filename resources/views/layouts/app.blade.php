@@ -2,8 +2,9 @@
 <html lang="{{ ($locale ?? 'uk') === 'ru' ? 'ru' : 'uk' }}">
 <head>
   <meta charset="utf-8">
-  @include('partials.analytics')
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  @stack('heroPreload')
+  @include('partials.analytics')
   <meta name="csrf-token" content="{{ csrf_token() }}">
 
   <title>@yield('title', 'NikolaCars')</title>
@@ -47,9 +48,16 @@
   </script>
 
   @stack('head')
-  <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
-  <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
-  <script src="{{ asset('assets/js/parts-attribution.js') }}" defer></script>
+  @if ($inlineHomeStyles ?? false)
+    <style>
+      {!! file_get_contents(public_path('assets/css/app.min.css')) !!}
+      {!! file_get_contents(public_path('assets/css/language-switch.css')) !!}
+    </style>
+  @else
+    <link rel="stylesheet" href="{{ asset('assets/css/app.min.css') }}?v=20260822">
+    <link rel="stylesheet" href="{{ asset('assets/css/language-switch.css') }}?v=20261008-1">
+  @endif
+  <script src="{{ \App\Services\VersionedAsset::url('assets/js/parts-attribution.js') }}" defer></script>
   @include('partials.footer-styles')
 </head>
 
@@ -211,7 +219,6 @@
   @yield('content')
 </main>
 
-<script src="{{ asset('assets/js/slider.js') }}?v={{ filemtime(public_path('assets/js/slider.js')) }}" defer></script>
 @stack('scripts')
 
 @include('partials.footer')
