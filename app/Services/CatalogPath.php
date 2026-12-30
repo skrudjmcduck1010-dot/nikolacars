@@ -15,6 +15,10 @@ final class CatalogPath
     // Battery roots stay distinct; only individually reviewed inner levels merge.
     private const PREFERRED_PATHS = [
         'model-y-01-2020-01-2025' => [
+            'zovnisnia-furnitura/tiagovo-zcipnii-pristrii-farkop/tiagovo-zcipnii-pristrii-farkop' => 'zovnisnia-furnitura/tiagovo-zcipnii-pristrii-farkop',
+            'naruznaia-furnitura/tiagovo-scepnoe-ustroistvo-farkop/tiagovo-scepnoe-ustroistvo-farkop' => 'naruznaia-furnitura/tiagovo-scepnoe-ustroistvo-farkop',
+            'elektrika/datciki-zovnisnyoyi-temperaturi-i-opadiv/datciki-zovnisnyoyi-temperaturi-i-opadiv' => 'elektrika/datciki-zovnisnyoyi-temperaturi-i-opadiv',
+            'elektrika/datciki-vnesnei-temperatury-i-osadkov/datciki-vnesnei-temperatury-i-osadkov' => 'elektrika/datciki-vnesnei-temperatury-i-osadkov',
             'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku/nakladki-pidkapotnogo-vidsiku' => 'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku',
             'naruznaia-furnitura/nakladki-podkapotnogo-otseka/nakladki-podkapotnogo-otseka' => 'naruznaia-furnitura/nakladki-podkapotnogo-otseka',
             'rulyovii-mexanizm/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki' => 'rulyovii-mexanizm/rulyova-reika-i-niznia-castina-rulyovoyi-kolonki',
@@ -108,6 +112,8 @@ final class CatalogPath
             'naruznaia-furnitura/obsivka-proema-kryski-bagaznika/obsivka-proema-kryski-bagaznika' => 'naruznaia-furnitura/obsivka-proema-kryski-bagaznika',
         ],
         '' => [
+            'elektrika/datciki-zovnisnyoyi-temperaturi-i-opadiv/datciki-zovnisnyoyi-temperaturi-i-opadiv' => 'elektrika/datciki-zovnisnyoyi-temperaturi-i-opadiv',
+            'elektrika/datciki-vnesnei-temperatury-i-osadkov/datciki-vnesnei-temperatury-i-osadkov' => 'elektrika/datciki-vnesnei-temperatury-i-osadkov',
             'visokovoltna-batareia/visokovoltna-batareia/visokovoltna-batareia' => 'visokovoltna-batareia/visokovoltna-batareia',
             'vysokovoltnaia-batareia/vysokovoltnaia-batareia/vysokovoltnaia-batareia' => 'vysokovoltnaia-batareia/vysokovoltnaia-batareia',
             'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku/nakladki-pidkapotnogo-vidsiku' => 'zovnisnia-furnitura/nakladki-pidkapotnogo-vidsiku',
