@@ -6,7 +6,7 @@
         <picture data-product-main-picture>
           <img src="{{ $mainDisplayUrl }}"
                @if($mainSrcset !== '') srcset="{{ $mainSrcset }}" sizes="(max-width: 800px) calc(100vw - 32px), 660px" @endif
-               alt="{{ $product['name'] }}"
+               alt="{{ \App\Services\PublicCatalogProducts::imageAlt($product) }}"
                @if(!empty($mainDisplayVariant['width'])) width="{{ $mainDisplayVariant['width'] }}" height="{{ $mainDisplayVariant['height'] }}" @endif
                decoding="async"
                fetchpriority="high"

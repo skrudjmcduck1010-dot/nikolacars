@@ -3,6 +3,14 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!root) return;
 
   const t = window.partsI18n || {};
+  // Match PublicCatalogProducts::imageAlt after filters or pagination replace the SSR cards.
+  const imageAlt = product => {
+    const name = String(product.name ?? '').trim();
+    const number = String(product.part_number ?? '').trim();
+    const compact = value => value.replace(/[\s\p{Pd}]+/gu, '').toLowerCase();
+    if (!number || compact(name).includes(compact(number))) return name;
+    return (name + ' ' + (String(product.display_part_number ?? '').trim() || number)).trim();
+  };
   const $ = (selector, context = document) => context.querySelector(selector);
   const $$ = (selector, context = document) => [...context.querySelectorAll(selector)];
   const initialParams = new URLSearchParams(location.search);
@@ -415,7 +423,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const imageUrl = product.thumbnail_url || product.image_url;
       const imageWidth = Number(product.thumbnail_width || 360);
       const imageHeight = Number(product.thumbnail_height || 300);
-      const image = imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)}" width="${imageWidth}" height="${imageHeight}" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async"${index === 0 ? ' fetchpriority="high"' : ''}>` : '';
+      const image = imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(imageAlt(product))}" width="${imageWidth}" height="${imageHeight}" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async"${index === 0 ? ' fetchpriority="high"' : ''}>` : '';
       const productUrl = `${root.dataset.productBase}/${product.url_slug || product.id}/`;
       return `<article class="part-card ${isSold ? 'is-sold' : ''}">
         <a href="${productUrl}" class="part-image ${image ? '' : 'no-image'}">${image}<span>NIKOLACARS</span>${isSold ? `<b class="part-sold-badge">${escapeHtml(t.sold)}</b>` : ''}</a>

@@ -6,6 +6,19 @@ use Illuminate\Support\Str;
 
 final class PublicCatalogProducts
 {
+    public static function imageAlt(array $product): string
+    {
+        $name = trim((string) ($product['name'] ?? ''));
+        $number = trim((string) ($product['part_number'] ?? ''));
+        $compact = static fn (string $value): string => mb_strtolower(preg_replace('/[\s\p{Pd}]+/u', '', $value));
+
+        if ($number === '' || str_contains($compact($name), $compact($number))) {
+            return $name;
+        }
+
+        return trim($name.' '.(trim((string) ($product['display_part_number'] ?? '')) ?: $number));
+    }
+
     public static function detail(array $productData, int $product, string $locale): array
     {
         $needsCheck = ($productData['availability_status'] ?? '') === 'needs_check';

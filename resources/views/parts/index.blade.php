@@ -148,7 +148,7 @@
             @endif
             <article class="part-card{{ $isSold ? ' is-sold' : '' }}">
               <a href="{{ $productUrl }}" class="part-image {{ empty($cardImage) ? 'no-image' : '' }}">
-                @if(!empty($cardImage))<img src="{{ $cardImage }}" alt="{{ $product['name'] }}" width="{{ $product['thumbnail_width'] ?? 360 }}" height="{{ $product['thumbnail_height'] ?? 300 }}" loading="{{ $loop->first ? 'eager' : 'lazy' }}" decoding="async" @if($loop->first) fetchpriority="high" @endif>@endif
+                @if(!empty($cardImage))<img src="{{ $cardImage }}" alt="{{ \App\Services\PublicCatalogProducts::imageAlt($product) }}" width="{{ $product['thumbnail_width'] ?? 360 }}" height="{{ $product['thumbnail_height'] ?? 300 }}" loading="{{ $loop->first ? 'eager' : 'lazy' }}" decoding="async" @if($loop->first) fetchpriority="high" @endif>@endif
                 <span>NIKOLACARS</span>
                 @if($isSold)<b class="part-sold-badge">{{ $isRu ? 'Продано' : 'Продано' }}</b>@endif
               </a>
@@ -200,6 +200,12 @@
         </nav>
       </section>
     </div>
+    @if($currentPage === 1 && !($seoNoindex ?? false) && $categorySlug === '' && $categoryPathSlug === '' && $selectedCategory === '' && $selectedCategoryPathSlug === '')
+      @php $guide = \App\Services\ModelCatalogSeo::guide($selectedModelSlug, $locale); @endphp
+      @if($guide)
+        @include('parts._model_guide')
+      @endif
+    @endif
   </div>
 </main>
 
@@ -282,5 +288,5 @@ window.partsModelLanding = @json($catalogLanding ?? $modelLanding ?? null);
 @endpush
 @push('catalog-scripts')
 <script src="{{ asset('assets/js/parts-order.js') }}?v=2" defer></script>
-<script src="{{ asset('assets/js/parts.js') }}?v=catalog-ssr-20261224" defer></script>
+<script src="{{ asset('assets/js/parts.js') }}?v=catalog-alt-20261230" defer></script>
 @endpush

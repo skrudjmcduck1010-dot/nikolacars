@@ -127,7 +127,7 @@
       <button type="button" class="product-lightbox-arrow product-lightbox-next" data-lightbox-next aria-label="{{ $isRu ? 'Следующее фото' : 'Наступне фото' }}">›</button>
     @endif
     <div class="product-lightbox-stage" data-lightbox-stage>
-      <img alt="{{ $product['name'] }}" decoding="async" data-lightbox-image>
+      <img alt="{{ \App\Services\PublicCatalogProducts::imageAlt($product) }}" decoding="async" data-lightbox-image>
       @if($images->count() > 1)<div class="product-lightbox-counter" data-lightbox-counter>1 / {{ $images->count() }}</div>@endif
     </div>
   </div>

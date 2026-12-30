@@ -14,56 +14,69 @@ final class ProductPageData
         $vehicle = trim('Tesla '.$model);
         $article = trim((string) ($productData['part_number'] ?? ''));
         if ($article === '') {
-            $article = trim((string) ($productData['sku'] ?? $productData['id'] ?? $product));
+            $article = trim((string) ($productData['sku'] ?? '')) ?: (string) ($productData['id'] ?? $product);
         }
 
         $productTitle = $name;
         if ($vehicle !== '' && mb_stripos($productTitle, $vehicle) === false) {
             $productTitle = trim($productTitle.' '.$vehicle);
         }
-        $articleDisplay = $productData['display_part_number'] ?? $article;
-        $articleLabel = $productData['article_label'] ?? 'Артикул';
-        $seoTitle = $productTitle.' — '.$articleDisplay.' | NikolaCars';
-        $partOrigin = mb_strtolower(trim((string) ($productData['part_origin'] ?? '')));
-        if (in_array($partOrigin, ['оригінал', 'оригинал'], true)) {
-            $seoTitle .= $locale === 'ru' ? ' — Оригинал' : ' — Оригінал';
+        $ru = $locale === 'ru';
+        $articleDisplay = trim((string) ($productData['display_part_number'] ?? '')) ?: $article;
+        $identity = $productTitle;
+        if ($articleDisplay !== '' && (isset($productData['article_label'])
+            || ! preg_match('/(?<![\pL\pN-])'.preg_quote($articleDisplay, '/').'(?![\pL\pN-])/iu', $productTitle))) {
+            $identity .= ' — '.$articleDisplay;
         }
+
         $priceValue = (float) ($productData['price_uah'] ?? 0);
-        $hasPrice = $priceValue > 0;
+        $price = number_format($priceValue, 0, '.', ' ');
+        $hasPrice = $priceValue > 0 && ! $needsCheck;
         $hasStock = (int) ($productData['quantity'] ?? 0) > 0;
         $isSold = ($productData['availability_status'] ?? '') === 'sold';
-        if ($isSold) {
-            $seoTitle = 'Продано — '.$seoTitle;
-        } elseif ($needsCheck) {
-            $seoTitle = $productTitle.' — '.$articleDisplay.($locale === 'ru' ? ' | Уточнить наличие' : ' | Уточнити наявність');
-        } elseif (! $hasStock) {
-            $seoTitle = ($locale === 'ru' ? 'Нет в наличии — ' : 'Немає в наявності — ').$seoTitle;
-        }
-        $price = number_format($priceValue, 0, '.', ' ');
-        $priceDescription = $hasPrice
-            ? $price.' грн'
-            : ($locale === 'ru' ? 'цену уточняйте' : 'ціну уточнюйте');
-        $availabilityDescription = $isSold
-            ? ($locale === 'ru' ? 'Запчасть продана.' : 'Запчастину продано.')
-            : ($hasStock
-                ? ($locale === 'ru' ? 'В наличии в NikolaCars, Киев.' : 'В наявності у NikolaCars, Київ.')
-                : ($locale === 'ru' ? 'Нет в наличии.' : 'Немає в наявності.'));
-        $seoDescription = $productTitle.', '.mb_strtolower($articleLabel).' '.$article.' — '.$priceDescription.'. '.$availabilityDescription;
-        if (! empty($productData['reviewed_fitment'])) {
-            $seoDescription = $productTitle.' — '.$articleDisplay.'. '.$productData['compatibility'].'.';
-        }
-        if ($isSold && ! empty($productData['reviewed_fitment'])) {
-            $seoDescription = $availabilityDescription.' '.$seoDescription;
-        } elseif ($isSold) {
-            $seoDescription = $availabilityDescription.' '.$productTitle.', '.mb_strtolower($articleLabel).' '.$article.'. '
-                .($locale === 'ru' ? 'Проверьте другие предложения в каталоге Tesla.' : 'Перевірте інші пропозиції в каталозі Tesla.');
-        } elseif ($needsCheck) {
-            $seoDescription = $productTitle.' — '.$articleDisplay.'. '.($locale === 'ru'
+        $status = match (true) {
+            $isSold => 'Продано',
+            $needsCheck => $ru ? 'Уточнить наличие' : 'Уточнити наявність',
+            ! $hasStock => $ru ? 'Нет в наличии' : 'Немає в наявності',
+            default => $ru ? 'В наличии' : 'В наявності',
+        };
+        $seoTitle = $identity.' | '.$status.' | NikolaCars';
+        $fitment = ! empty($productData['reviewed_fitment'])
+            ? trim((string) ($productData['compatibility'] ?? ''))
+            : '';
+        $origin = mb_strtolower(trim((string) ($productData['part_origin'] ?? '')));
+        $original = in_array($origin, ['оригінал', 'оригинал'], true);
+        $details = match (true) {
+            $isSold => $ru ? 'Запчасть продана.' : 'Запчастину продано.',
+            $needsCheck => $ru
                 ? 'Оставьте номер телефона. Менеджер NikolaCars уточнит наличие и состояние детали и перезвонит.'
-                : 'Залиште номер телефону. Менеджер NikolaCars уточнить наявність і стан деталі та передзвонить.');
-        } elseif (! $hasStock) {
-            $seoDescription = $availabilityDescription.' '.$productTitle.' — '.$articleDisplay.'. '
-                .($locale === 'ru' ? 'Подберём замену по VIN.' : 'Підберемо заміну за VIN.');
+                : 'Залиште номер телефону. Менеджер NikolaCars уточнить наявність і стан деталі та передзвонить.',
+            ! $hasStock => $status.'. '.($ru ? 'Подберём замену по VIN.' : 'Підберемо заміну за VIN.'),
+            default => ($ru ? 'В наличии в Киеве.' : 'В наявності у Києві.').' '
+                .($hasPrice ? ($ru ? 'Цена ' : 'Ціна ').$price.' грн.' : ($ru ? 'Цену уточняйте.' : 'Ціну уточнюйте.')),
+        };
+        $condition = mb_strtolower(trim((string) ($productData['condition'] ?? '')), 'UTF-8');
+        $itemCondition = match (true) {
+            preg_match('/(^|\s)(new|нов|нова|новая)(\s|$)/u', $condition) === 1 => 'https://schema.org/NewCondition',
+            preg_match('/(used|б\/у|вживан|уживан)/u', $condition) === 1 => 'https://schema.org/UsedCondition',
+            default => null,
+        };
+        if ($hasStock && ! $needsCheck && ! $isSold) {
+            $details .= match ($itemCondition) {
+                'https://schema.org/NewCondition' => $ru ? ' Новая деталь.' : ' Нова деталь.',
+                'https://schema.org/UsedCondition' => $ru ? ' Б/у.' : ' Вживана.',
+                default => '',
+            };
+            if ($original) {
+                $details .= $ru ? ' Оригинал.' : ' Оригінал.';
+            }
+            $details .= $ru ? ' Доставка Новой почтой по Украине.' : ' Доставка Новою поштою по Україні.';
+        }
+        $seoDescription = $identity.'. '.$details;
+        if ($fitment !== '') {
+            $seoDescription .= ' '.rtrim($fitment, '.').'.';
+        } elseif ($isSold) {
+            $seoDescription .= $ru ? ' Проверьте другие предложения в каталоге Tesla.' : ' Перевірте інші пропозиції в каталозі Tesla.';
         }
         $productData['description'] = ProductDescription::generate(
             $productData,
@@ -83,12 +96,6 @@ final class ProductPageData
             ->unique()
             ->values()
             ->all();
-        $condition = mb_strtolower(trim((string) ($productData['condition'] ?? '')), 'UTF-8');
-        $itemCondition = match (true) {
-            preg_match('/(^|\s)(new|нов|нова|новая)(\s|$)/u', $condition) === 1 => 'https://schema.org/NewCondition',
-            preg_match('/(used|б\/у|вживан|уживан)/u', $condition) === 1 => 'https://schema.org/UsedCondition',
-            default => null,
-        };
         $merchantId = $baseUrl.'/#parts-store';
         $shippingServiceId = $productUrl.'#delivery-and-returns';
         $offer = $hasPrice ? array_filter([
@@ -98,7 +105,7 @@ final class ProductPageData
             'price' => number_format((float) ($productData['price_uah'] ?? 0), 2, '.', ''),
             'availability' => $isSold
                 ? 'https://schema.org/SoldOut'
-                : ((int) ($productData['quantity'] ?? 0) > 0
+                : ($hasStock
                     ? 'https://schema.org/InStock'
                     : 'https://schema.org/OutOfStock'),
             'itemCondition' => $itemCondition,

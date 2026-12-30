@@ -50,7 +50,7 @@ final class CatalogPageData
         $modelLanding = $categoryName === '' && $categorySlug === '' && $categoryPathSlug === ''
             ? ModelCatalogSeo::forModel($modelSlug, $locale)
             : null;
-        $catalogLanding = $modelLanding ?? CategoryCatalogSeo::forSection($modelSlug, $categoryPathSlug, $locale);
+        $catalogLanding = $modelLanding ?? CategoryCatalogSeo::forSection($modelSlug, $categoryPathSlug, $locale, (array) ($selection['category_path_locale_slugs'] ?? []));
         if ($catalogLanding !== null) {
             $catalogTitle = $catalogLanding['heading'];
             $seoTitle = implode(' — ', array_filter([$catalogLanding['title'], $pageLabel, 'NikolaCars']));
