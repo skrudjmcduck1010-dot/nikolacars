@@ -46,7 +46,7 @@
   $productModel = $productModel !== '' && !str_starts_with(mb_strtolower($productModel), 'tesla ')
     ? 'Tesla '.$productModel
     : $productModel;
-  $productHeading = collect([
+  $productHeading = $damageHeading ?? collect([
     $product['name'] ?? '',
     $productModel,
     $product['display_part_number'] ?? $product['part_number'] ?? '',

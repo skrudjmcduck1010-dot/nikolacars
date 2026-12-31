@@ -18,7 +18,11 @@ final class ProductPageData
             $article = trim((string) ($productData['sku'] ?? '')) ?: (string) ($productData['id'] ?? $product);
         }
 
-        $productTitle = $name;
+        $suffix = (string) ($productData['damage_title_suffix'] ?? '');
+        if ($suffix !== '' && ! str_ends_with($name, $suffix)) {
+            $suffix = '';
+        }
+        $productTitle = $suffix === '' ? $name : rtrim(substr($name, 0, -strlen($suffix)));
         if ($vehicle !== '' && mb_stripos($productTitle, $vehicle) === false) {
             $productTitle = trim($productTitle.' '.$vehicle);
         }
@@ -28,6 +32,11 @@ final class ProductPageData
         if ($articleDisplay !== '' && (isset($productData['article_label'])
             || ! preg_match('/(?<![\pL\pN-])'.preg_quote($articleDisplay, '/').'(?![\pL\pN-])/iu', $productTitle))) {
             $identity .= ' — '.$articleDisplay;
+        }
+
+        if ($suffix !== '') {
+            $identity .= $suffix;
+            $productTitle = $identity;
         }
 
         $priceValue = (float) ($productData['price_uah'] ?? 0);
@@ -206,6 +215,7 @@ final class ProductPageData
                 'uk' => '/parts/'.$canonicalSegment.'/',
                 'ru' => '/ru/parts/'.$canonicalSegment.'/',
             ],
+            'damageHeading' => $suffix !== '' ? $identity : null,
             'seoTitle' => $seoTitle,
             'seoDescription' => $seoDescription,
             'seoImage' => $images[0] ?? null,
