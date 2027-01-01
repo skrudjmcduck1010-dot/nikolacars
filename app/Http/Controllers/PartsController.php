@@ -10,6 +10,7 @@ use App\Services\CatalogTiming;
 use App\Services\CatalogRoute;
 use App\Services\CatalogPageData;
 use App\Services\ProductPageData;
+use App\Services\ProductTransfers;
 use App\Services\PublicCatalogProducts;
 use App\Services\ProductPayloadCache;
 use Illuminate\Http\Client\ConnectionException;
@@ -207,6 +208,11 @@ class PartsController extends Controller
     public function show(SkladStorefrontClient $client, string $productSlug, string $locale = 'uk'): View|RedirectResponse
     {
         $locale = $locale === 'ru' ? 'ru' : 'uk';
+        $target = ProductTransfers::resolve($productSlug);
+        if ($target !== $productSlug) {
+            return CatalogRoute::redirectTo(($locale === 'ru' ? '/ru/parts/' : '/parts/').$target, request()->query());
+        }
+
         $product = ctype_digit($productSlug)
             ? (int) $productSlug
             : (preg_match('/-(\d+)$/', $productSlug, $matches) === 1 ? (int) $matches[1] : 0);

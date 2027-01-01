@@ -6,6 +6,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Services\SkladStorefrontClient;
 use App\Services\CatalogPath;
+use App\Services\ProductTransfers;
 use App\Services\SitemapPartsIndex;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -130,9 +131,11 @@ class SiteController extends Controller
     {
         abort_unless(in_array($locale, ['uk', 'ru'], true), 404);
 
-        $xml = Cache::flexible(
-            'sitemap:parts:'.$locale.':xml:v12'.Cache::get('storefront:publication:index', ''),
-            [3600, 604800],
+        // Expire the XML rather than serving a week-old response on the first
+        // crawler hit. SitemapPartsIndex still falls back on upstream failure.
+        $xml = Cache::remember(
+            'sitemap:parts:'.$locale.':xml:v13:'.ProductTransfers::version().Cache::get('storefront:publication:index', ''),
+            SitemapPartsIndex::FRESH_SECONDS,
             function () use ($locale, $storefront): string {
                 $partsIndex = SitemapPartsIndex::read($storefront);
                 $prefix = $locale === 'ru' ? '/ru/parts' : '/parts';
@@ -166,17 +169,25 @@ class SiteController extends Controller
                     }
                 }
 
+                $products = [];
                 foreach (($partsIndex['products'] ?? []) as $product) {
                     if (! empty($product['id']) && ! empty($product['url_slug'])) {
-                        $paths[] = [
-                            $prefix.'/'.$product['url_slug'],
+                        $slug = ProductTransfers::resolve($product['url_slug']);
+                        // A cached index can contain both records or just the
+                        // source. Only a real destination owns its date/images.
+                        if ($slug !== $product['url_slug']) {
+                            $products[$slug] ??= [$prefix.'/'.$slug];
+                            continue;
+                        }
+                        $products[$slug] = [
+                            $prefix.'/'.$slug,
                             $product['updated_at'] ?? null,
                             array_values(array_filter([$product['image_url'] ?? null])),
                         ];
                     }
                 }
 
-                return view('sitemap', ['urls' => $this->sitemapItems($paths)])->render();
+                return view('sitemap', ['urls' => $this->sitemapItems(array_merge($paths, $products))])->render();
             },
         );
 

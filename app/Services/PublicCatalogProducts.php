@@ -93,6 +93,9 @@ final class PublicCatalogProducts
                 continue;
             }
 
+            $payload[$key] = array_values(array_filter($payload[$key],
+                static fn ($row): bool => !is_array($row) || !ProductTransfers::isSource($row)
+            ));
             $payload[$key] = array_map(function (mixed $product) use ($locale): mixed {
                 if (! is_array($product) || empty($product['id'])) {
                     return $product;

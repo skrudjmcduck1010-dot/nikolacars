@@ -113,6 +113,14 @@ final class CatalogPages
                 || ($version !== null && !is_string($version))) {
                 return CatalogTiming::miss('invalid');
             }
+            // Refresh only affected pre-transfer blocks, retaining the outage reserve.
+            if (!$afterFailure && ($cached['_transfer_version'] ?? null) !== ProductTransfers::version()) {
+                foreach ($cached['products'] as $row) {
+                    if (is_array($row) && ProductTransfers::isSource($row)) {
+                        return CatalogTiming::miss('invalid');
+                    }
+                }
+            }
             // Keep the existing on-disk format and absolute expiry. Never renew a failed read.
             $age = now()->timestamp - ($entry['fresh_until'] ?? 0) + $fresh;
             if ($age < $ttl) {
@@ -174,6 +182,7 @@ final class CatalogPages
             }
             // A stable prefix lets the pruner identify only our expired blocks
             // without loading or decoding the entire catalog response.
+            $data['_transfer_version'] = ProductTransfers::version();
             $entry = ['storefront_page' => 1, 'fresh_until' => now()->getTimestamp() + ($missing ? 60 : $fresh), 'data' => $data];
             if (!Cache::put($key, $entry, $missing ? 60 : $ttl + $reserve)) {
                 self::writeFailed('block');
@@ -211,6 +220,7 @@ final class CatalogPages
             }, 'refresh:'.$key, true);
         }
         $data = $entry['data'];
+        unset($data['_transfer_version']);
         if (isset($data['missing_status'])) {
             if ($json) {
                 throw new HttpResponseException(response()->json($data['error'] ?? ['message' => 'Invalid catalog request.'], $data['missing_status']));

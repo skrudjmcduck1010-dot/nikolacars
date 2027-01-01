@@ -12,7 +12,7 @@ final class FeaturedParts
     {
         try {
             return StorefrontPhotoFilter::clean(Cache::flexible(
-                'home:featured-parts:'.$locale.':v3',
+                'home:featured-parts:'.$locale.':v3:'.ProductTransfers::version(),
                 [3600, 86400],
                 static function () use ($client, $locale): array {
                     $response = $client->catalog([
@@ -32,7 +32,8 @@ final class FeaturedParts
                         $payload['products'] ?? [],
                         static fn (mixed $product): bool => is_array($product)
                             && ! empty($product['id'])
-                            && ! empty($product['name']),
+                            && ! empty($product['name'])
+                            && !ProductTransfers::isSource($product),
                     ));
 
                     return array_map(static function (array $product): array {

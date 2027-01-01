@@ -10,7 +10,9 @@ final class SitemapPartsIndex
 {
     public const CATEGORY_INDEX = 'storefront:category-path-aliases:v2';
 
-    private const INDEX = 'sitemap:parts-index:v8';
+    private const INDEX = 'sitemap:parts-index:v9';
+
+    public const FRESH_SECONDS = 300;
 
     public static function aliases(SkladStorefrontClient $storefront, int $deadline): array
     {
@@ -51,7 +53,7 @@ final class SitemapPartsIndex
                 $valid = self::valid($payload);
                 if ($valid) {
                     Cache::put('sitemap:parts-index:stale:v8', $payload, now()->addDays(7));
-                    Cache::put($index, $payload, now()->addHour());
+                    Cache::put($index, $payload, self::FRESH_SECONDS);
                 } elseif (!$aliases) {
                     Cache::put(self::INDEX.':backoff', true, 15);
                     throw new RuntimeException('Incomplete warehouse SEO index.');
